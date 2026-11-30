@@ -1158,13 +1158,13 @@ progress.codex-progress::-moz-progress-bar {
 /* Top-Right Agent Chat Reply Pop-ups + Inline Quick Reply */
 .crp-stack {
   position: fixed;
-  top: 64px;
-  right: 16px;
+  top: 76px;
+  right: 24px;
   z-index: 62;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(368px, calc(100vw - 24px));
+  gap: 12px;
+  width: min(380px, calc(100vw - 48px));
   pointer-events: none;
 }
 
@@ -1172,19 +1172,18 @@ progress.codex-progress::-moz-progress-bar {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 12px 13px 10px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
-  background: color-mix(in srgb, var(--card) 96%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+  gap: 11px;
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line-strong));
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
   animation: crp-slide-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .crp-card.is-sent {
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--line-strong));
 }
 
 @keyframes crp-slide-in {
@@ -1202,13 +1201,13 @@ progress.codex-progress::-moz-progress-bar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .crp-who {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -1232,14 +1231,14 @@ progress.codex-progress::-moz-progress-bar {
   height: 10px;
   border-radius: 999px;
   background: var(--ok, #16a34a);
-  border: 2px solid var(--card);
+  border: 2px solid var(--panel);
 }
 
 .crp-meta {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
 }
 
 .crp-name-row {
@@ -1260,7 +1259,7 @@ progress.codex-progress::-moz-progress-bar {
 .crp-pill {
   font-size: 10.5px;
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--ok-soft, rgba(22, 163, 74, 0.14));
   color: var(--ok, #15803d);
@@ -1268,20 +1267,20 @@ progress.codex-progress::-moz-progress-bar {
 }
 
 .crp-meta small {
-  font-size: 11px;
-  color: var(--ink-3);
+  font-size: 11.5px;
+  color: var(--muted);
 }
 
 .crp-x {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   border: 0;
   background: transparent;
-  color: var(--ink-3);
+  color: var(--muted);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1294,13 +1293,13 @@ progress.codex-progress::-moz-progress-bar {
 .crp-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .crp-topic {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1308,8 +1307,8 @@ progress.codex-progress::-moz-progress-bar {
 
 .crp-preview {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--ink);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -1320,31 +1319,32 @@ progress.codex-progress::-moz-progress-bar {
 .crp-reply {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .crp-input {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
   background: var(--sunk);
   color: var(--ink);
   font-size: 12.5px;
   outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .crp-input:focus {
   border-color: var(--accent);
-  background: var(--card);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .crp-send {
-  height: 32px;
-  padding: 0 11px;
+  height: 34px;
+  padding: 0 13px;
   flex-shrink: 0;
 }
 
@@ -1352,7 +1352,7 @@ progress.codex-progress::-moz-progress-bar {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 9px;
+  padding: 7px 10px;
   border-radius: 9px;
   background: var(--ok-soft, rgba(22, 163, 74, 0.12));
   color: var(--ok, #15803d);
@@ -1362,29 +1362,29 @@ progress.codex-progress::-moz-progress-bar {
 
 .crp-err {
   font-size: 11.5px;
-  color: var(--bad, #dc2626);
+  color: var(--danger, #c23931);
 }
 
 .crp-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 2px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .crp-link,
 .crp-open {
   border: 0;
   background: transparent;
-  padding: 3px 4px;
+  padding: 4px 6px;
   font-size: 12px;
   cursor: pointer;
   border-radius: 6px;
 }
 
 .crp-link {
-  color: var(--ink-3);
+  color: var(--muted);
 }
 
 .crp-link:hover {
@@ -1394,18 +1394,18 @@ progress.codex-progress::-moz-progress-bar {
 
 .crp-open {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-link);
 }
 
 .crp-open:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 520px) {
   .crp-stack {
-    top: 56px;
-    left: 12px;
-    right: 12px;
+    top: 68px;
+    left: 16px;
+    right: 16px;
     width: auto;
   }
 }
