@@ -1550,54 +1550,86 @@ function generateFarmhouseBackground(laneCanvas) {
       // Iconic Stardew Valley Pelican Town "Help Wanted" Bulletin Board!
       paintHelpWantedBoard(c, px, py, pw, ph);
     } else if (p.k === "hub") {
-      // IMAGE 3: Airy Central Studio Resource & Greenery Hub (x=22..24, y=12..13 -> 96x64px)
-      // Calm, refined workstation companion hub (Laser Printer + Bonsai/Library + Filtered Water Station) — zero clutter!
-      // Subtle woven sage-linen accent mat grounding the island cleanly in the central avenue
-      const rx = px - 10, ry = py - 12, rw = pw + 20, rh = ph + 24;
-      c.rect(rx + 2, ry + 3, rw, rh, SHADOW_SOFT);
-      c.borderedRoundRect(rx, ry, rw, rh, 6, hex("#ced7cc", 205), hex("#738775", 215), 2);
-      c.box(rx + 6, ry + 6, rw - 12, rh - 12, hex("#dfe6dd", 190), hex("#a6b8a5", 190), 1);
+      // Central Knowledge & Print Hub (x=22..24, y=12..13 -> 96x64px)
+      // Cleanly grounded directly on the honey-oak plank floor (no grey mat!) matching the surrounding wooden work desks:
+      // Warm-walnut archive credenza with brass-labeled file drawers, studio laser printer + printed report,
+      // colorful upright SOP/knowledge binders, open playbook notebook, and a tiny terracotta succulent.
+      const ix = px + 1, iy = py + 5, iw = pw - 2, ih = ph - 9; // 94x55px crisp credenza
+      // Soft grounded floor drop shadow (same warm depth as work desks)
+      c.rect(ix + 2, iy + ih - 2, iw - 2, 5, SHADOW_SOFT);
+      c.rect(ix + 3, iy + 4, iw, ih - 2, SHADOW);
 
-      // Sleek Low-Profile Warm-Walnut & Matte-Cream Studio Credenza Island (centered inside mat!)
-      const ix = px + 2, iy = py + 8, iw = pw - 4, ih = ph - 16; // 92x48px
-      c.rect(ix + 2, iy + 5, iw, ih, SHADOW);
-      c.borderedRoundRect(ix, iy, iw, ih, 5, hex("#7d4e2d"), INK, 2); // walnut base cabinet
-      c.box(ix + 3, iy + 3, iw - 6, ih - 14, hex("#f2ede3"), hex("#b5aa98"), 1); // warm stone/cream top slab
-      // Front walnut cabinet doors with subtle brass pulls
-      for (const bx of [ix + 6, ix + 34, ix + 62]) {
-        c.box(bx, iy + ih - 10, 24, 7, hex("#683e22"), hex("#472915"), 1);
-        c.rect(bx + 8, iy + ih - 8, 8, 2, hex("#e3b95d"));
+      // Handcrafted walnut cabinet body & warm oak tabletop matching Golden Retina work desks
+      c.borderedRoundRect(ix, iy, iw, ih, 4, hex("#6a3b1f"), INK, 2);
+      // Warm honey-oak wooden tabletop slab with subtle horizontal grain & top bevel highlight
+      c.box(ix + 3, iy + 3, iw - 6, ih - 18, hex("#b97141"), hex("#734222"), 1);
+      c.rect(ix + 4, iy + 4, iw - 8, 2, hex("#d99a64"));
+      c.rect(ix + 4, iy + 13, iw - 8, 1, hex("#a15d31"));
+      c.rect(ix + 4, iy + 24, iw - 8, 1, hex("#a15d31"));
+      c.rect(ix + 4, iy + 34, iw - 8, 2, hex("#8d4f28"));
+
+      // Front archive cabinet face with 3 walnut file drawers & brass index label pulls
+      for (const bx of [ix + 5, ix + 34, ix + 63]) {
+        c.box(bx, iy + ih - 13, 26, 9, hex("#593018"), hex("#3a1e0e"), 1);
+        c.rect(bx + 2, iy + ih - 12, 22, 1, hex("#754426"));
+        // Brass index-card label holder + handle
+        c.box(bx + 7, iy + ih - 10, 12, 4, hex("#f0c45c"), hex("#8c5e1a"), 1);
+        c.rect(bx + 9, iy + ih - 9, 8, 2, hex("#fff4cf"));
       }
 
-      // 1) Left: Sleek Modern Studio Multifunction Laser Printer + Crisp Printed Report Sheet!
-      const prX = ix + 7, prY = iy + 6;
-      c.borderedRoundRect(prX, prY, 26, 22, 3, hex("#e6e9ed"), INK, 1);
-      c.rect(prX + 3, prY + 3, 20, 6, hex("#2f3640")); // sleek dark scanner lid & touch strip
-      c.rect(prX + 18, prY + 5, 3, 2, hex("#5be882")); // green ready LED
-      c.box(prX + 5, prY + 12, 16, 13, hex("#ffffff"), hex("#9aa4b0"), 1); // freshly printed wireframe sheet!
-      c.rect(prX + 7, prY + 15, 10, 2, hex("#7d8ea0"));
-      c.rect(prX + 7, prY + 19, 12, 2, hex("#a8b4c0"));
+      // 1) Left: Compact Studio Laser Printer + Freshly Printed Report Sheet
+      const prX = ix + 6, prY = iy + 6;
+      c.rect(prX + 2, prY + 2, 26, 22, hex("#5c331a", 120));
+      c.borderedRoundRect(prX, prY, 26, 22, 3, hex("#edeae3"), INK, 1);
+      c.rect(prX + 2, prY + 2, 22, 2, hex("#ffffff"));
+      c.rect(prX + 3, prY + 4, 20, 6, hex("#2f3640")); // dark glass scanner bar
+      c.rect(prX + 5, prY + 6, 10, 2, hex("#4a5568")); // control strip
+      c.rect(prX + 18, prY + 6, 3, 2, hex("#52e682")); // green ready LED
+      // Outgoing freshly printed document sheet
+      c.box(prX + 5, prY + 13, 16, 14, hex("#ffffff"), hex("#8d99a8"), 1);
+      c.rect(prX + 7, prY + 15, 8, 2, hex("#d46747")); // coral title bar
+      c.rect(prX + 7, prY + 19, 12, 2, hex("#7d8ea0"));
+      c.rect(prX + 7, prY + 23, 10, 2, hex("#a8b4c0"));
 
-      // 2) Center: Minimalist Stoneware Bonsai/Succulent Planter + Stacked Studio Reference Books!
-      c.box(ix + 38, iy + 18, 16, 10, hex("#5c8c72"), INK, 1); // hardcover design guide
-      c.box(ix + 40, iy + 14, 14, 7, hex("#d47b52"), INK, 1); // stacked product playbook
-      c.circle(ix + 46, iy + 10, 6, hex("#f5f1e8")); // minimalist stoneware bonsai pot
-      c.circle(ix + 44, iy + 8, 4, hex("#47914a"));
-      c.circle(ix + 49, iy + 9, 3.5, hex("#66b562"));
+      // 2) Center: Upright Studio Knowledge Bookshelf / SOP Binders (5 colorful spines!)
+      const bkX = ix + 36, bkY = iy + 6;
+      c.box(bkX, bkY, 29, 25, hex("#573018"), INK, 1); // walnut bookrack frame
+      c.rect(bkX + 2, bkY + 2, 25, 21, hex("#3c2010"));
+      const spines = [
+        { col: "#4c8f68", hi: "#74b58e", h: 19 }, // emerald playbook
+        { col: "#d46747", hi: "#e89278", h: 17 }, // terracotta SOP
+        { col: "#e3ad42", hi: "#f5ce78", h: 20 }, // ochre brand guide
+        { col: "#4a78a8", hi: "#79a3cc", h: 18 }, // cobalt tech docs
+        { col: "#8a5a8c", hi: "#b282b5", h: 19 }, // plum archive
+      ];
+      spines.forEach((sp, si) => {
+        const sx = bkX + 3 + si * 5;
+        const sy = bkY + 22 - sp.h;
+        c.rect(sx, sy, 4, sp.h, hex(sp.col));
+        c.rect(sx, sy, 1, sp.h, hex(sp.hi));
+        c.rect(sx + 1, sy + 3, 2, 2, hex("#faf4e6")); // tiny crisp spine label
+        c.rect(sx + 1, sy + sp.h - 4, 2, 1, hex("#faf4e6", 190));
+      });
+      // Subtle wooden front lip of bookrack
+      c.rect(bkX + 1, bkY + 22, 27, 2, hex("#8f5630"));
 
-      // 3) Right: Modern Filtered Cold/Hot Studio Water Bar + Crystal Glass Tumblers!
-      const wtX = ix + 61, wtY = iy + 6;
-      c.borderedRoundRect(wtX, wtY, 15, 22, 3, hex("#eef3f7"), INK, 1); // matte-white water station
-      c.circle(wtX + 7, wtY + 7, 5, hex("#9ad4f2")); // chilled filtered water reservoir
-      c.circle(wtX + 7, wtY + 7, 3, hex("#d6f0fc"));
-      c.rect(wtX + 4, wtY + 15, 3, 2, hex("#3c9de8")); // cold blue LED
-      c.rect(wtX + 9, wtY + 15, 3, 2, hex("#e8664a")); // hot coral LED
-      c.box(wtX + 3, wtY + 18, 9, 3, hex("#4b535e"), INK, 1); // stainless drip tray
-      // Two crystal water tumblers on a tiny slate coaster beside the dispenser
-      c.circle(ix + 82, iy + 12, 3.5, hex("#dceef7"));
-      c.ring(ix + 82, iy + 12, 3.5, 2, hex("#7d9bb0"));
-      c.circle(ix + 82, iy + 22, 3.5, hex("#dceef7"));
-      c.ring(ix + 82, iy + 22, 3.5, 2, hex("#7d9bb0"));
+      // 3) Right: Cute Mini Potted Desk Succulent + Open Studio Playbook Notebook (zero overlap!)
+      const plX = ix + 73, plY = iy + 4;
+      c.box(plX + 1, plY + 6, 10, 7, hex("#c76942"), INK, 1);
+      c.rect(plX + 2, plY + 7, 8, 2, hex("#e38d64"));
+      c.circle(plX + 6, plY + 5, 4, hex("#438f48"));
+      c.circle(plX + 4, plY + 4, 2.2, hex("#67b863"));
+      c.circle(plX + 8, plY + 5, 2.2, hex("#59a857"));
+
+      // Open white playbook notebook with red ribbon bookmark cleanly below the succulent
+      const nbX = ix + 69, nbY = iy + 20;
+      c.box(nbX, nbY, 20, 13, hex("#fbf7ee"), INK, 1);
+      c.rect(nbX + 9, nbY + 1, 2, 11, hex("#c8bfb0")); // center spine crease
+      c.rect(nbX + 2, nbY + 3, 6, 2, hex("#8b97a6"));
+      c.rect(nbX + 2, nbY + 7, 6, 2, hex("#b3bcc7"));
+      c.rect(nbX + 12, nbY + 3, 6, 2, hex("#8b97a6"));
+      c.rect(nbX + 12, nbY + 7, 5, 2, hex("#b3bcc7"));
+      c.rect(nbX + 14, nbY + 10, 2, 5, hex("#d94c4c")); // cute red ribbon bookmark!
     } else if (p.k === "server") {
       // Sleek Unified Modern Walnut & Matte-Charcoal AI Compute Tower Cabinet tucked cleanly in NE corner (x=36..37, y=3..5)!
       const sx = px + 6, sy = py + 4, sw = pw - 10, sh = ph - 8; // 54x88 crisp unified rack cabinet

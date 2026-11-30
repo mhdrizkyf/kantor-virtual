@@ -686,6 +686,8 @@ export default function OfficeView({ office, buildings, attention, people, seen,
   const handlePropClick = useCallback((prop: FloorPropKind) => {
     if (prop === "board") {
       router.push(`/papan?ws=${encodeURIComponent(wsSlug)}`);
+    } else if (prop === "hub") {
+      router.push(`/files?ws=${encodeURIComponent(wsSlug)}`);
     } else if (prop === "server") {
       setAttentionOpen(false);
       setControlsOpen(true);
@@ -720,6 +722,9 @@ export default function OfficeView({ office, buildings, attention, people, seen,
       setToast(`${dragged.name} headed to the coffee bar ☕`);
     } else if (zone.kind === "board") {
       router.push(`/papan?ws=${encodeURIComponent(wsSlug)}`);
+    } else if (zone.kind === "hub") {
+      logEvent({ kind: "drag", title: `${dragged.name} membuka Knowledge & Files`, agentId: dragged.agentId });
+      router.push(`/files?ws=${encodeURIComponent(wsSlug)}`);
     } else if (zone.kind === "server") {
       setControlsOpen(true);
     } else if (zone.kind === "human") {

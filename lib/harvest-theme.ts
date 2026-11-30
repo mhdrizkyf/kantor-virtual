@@ -69,6 +69,8 @@ export function floorPropLabel(_theme: FloorTheme, kind: FloorPropKind): { title
   switch (kind) {
     case "board":
       return { title: "Help Wanted Board", hint: "Open Task Board & Pelican Town requests" };
+    case "hub":
+      return { title: "Knowledge & Print Hub", hint: "Buka Knowledge, dokumen SOP & arsip file studio" };
     case "server":
       return { title: "AI Compute Cabinet", hint: "Inspect Codex credit & office controls" };
     case "coffee":

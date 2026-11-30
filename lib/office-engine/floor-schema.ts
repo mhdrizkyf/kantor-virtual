@@ -83,6 +83,8 @@ export function describeDropTarget(draggedName: string, zone: DropZone): string 
       return `Send ${draggedName} for a coffee break`;
     case "board":
       return "Open Task Board";
+    case "hub":
+      return `Buka Knowledge & Files (${draggedName})`;
     case "server":
       return "Inspect AI Engines";
     default:

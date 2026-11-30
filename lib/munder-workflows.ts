@@ -14,7 +14,7 @@ export type SpeechBubbleItem = {
   clickable?: boolean;
 };
 
-export type FloorPropKind = "board" | "server" | "coffee" | "meeting";
+export type FloorPropKind = "board" | "hub" | "server" | "coffee" | "meeting";
 
 export type InteractiveProp = {
   kind: FloorPropKind;
@@ -32,6 +32,7 @@ export type DropZone =
   | { kind: "meeting" }
   | { kind: "coffee" }
   | { kind: "board" }
+  | { kind: "hub" }
   | { kind: "server" }
   | { kind: "floor" };
 
@@ -108,6 +109,7 @@ export function bubbleKindForState(state: string): BubbleKind | null {
 export function interactiveFloorProps(): InteractiveProp[] {
   const props = OFFICE_PLAN.props;
   const board = props.find(p => p.k === "board");
+  const hub = props.find(p => p.k === "hub");
   const server = props.find(p => p.k === "server");
   const coffee = props.find(p => p.k === "coffee");
   const out: InteractiveProp[] = [];
@@ -120,6 +122,17 @@ export function interactiveFloorProps(): InteractiveProp[] {
       h: board.h,
       title: "Task Board",
       hint: "Open Kanban board & all project tasks",
+    });
+  }
+  if (hub) {
+    out.push({
+      kind: "hub",
+      x: hub.x,
+      y: hub.y,
+      w: hub.w,
+      h: hub.h,
+      title: "Knowledge & Print Hub",
+      hint: "Buka Knowledge, dokumen SOP & file studio",
     });
   }
   if (server) {
