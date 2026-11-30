@@ -10,6 +10,7 @@ import FilePreview from "./file-preview";
 import { sharedJson, useVisiblePoll } from "./visible-poll";
 import { localAttachmentHref } from "@/lib/attachment-meta";
 import { pickContinuitySession, readActiveChatId, writeActiveChatId } from "@/lib/chat-continuity";
+import { emitChatActive, emitChatSent } from "@/lib/chat-reply-alerts";
 import { MANAGER, isManager } from "@/lib/manager";
 import { Px, PxSpan, rehypePx, type PxName } from "./pixel-icon";
 import CharacterFace from "./character-face";
@@ -118,6 +119,10 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [onClose]);
+  useEffect(() => {
+    emitChatActive({ open: true, sessionId: sid, agentId: agent.id });
+    return () => { emitChatActive({ open: false, sessionId: null, agentId: null }); };
+  }, [sid, agent.id]);
   useEffect(() => { document.getElementById("chat-msg")?.focus(); }, [sid, agent.id]);
 
   const load = useCallback(async (id: string) => {
@@ -172,6 +177,7 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
       const r = await fetch(`/api/chat/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ws, text: content, files: fileIds }) });
       const j = await r.json(); if (j.error) throw new Error(j.error);
       setMsgs(j.messages); setWorking(true); setText(""); setFiles([]);
+      emitChatSent({ ws, sessionId: id!, agentId: agent.id, text: content.trim() });
       setSessions(s => s?.map(x => x.id === id ? { ...x, updatedAt: new Date().toISOString(), last: content.trim().slice(0, 120) || x.last } : x).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) ?? s);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setSending(null); }
   }

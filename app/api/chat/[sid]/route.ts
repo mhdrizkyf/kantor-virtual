@@ -30,7 +30,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ sid: string }> 
 
 export async function POST(req: Request, ctx: { params: Promise<{ sid: string }> }) {
   const { sid } = await ctx.params;
-  const b = (await req.json()) as { ws?: string; text?: string; files?: string[] };
+  const b = (await req.json()) as { ws?: string; text?: string; files?: string[]; markRead?: boolean };
+  if (b.markRead && !b.text?.trim() && !b.files?.length) {
+    try {
+      await markChatRead(b.ws ?? null, sid);
+      return NextResponse.json({ ok: true });
+    } catch (e) { return NextResponse.json({ error: String(e instanceof Error ? e.message : e) }, { status: 500 }); }
+  }
   if (!b.text?.trim() && !b.files?.length) return NextResponse.json({ error: "The message is empty." }, { status: 400 });
   try {
     await sendChat(b.ws ?? null, sid, b.text?.trim() ?? "", b.files ?? []);

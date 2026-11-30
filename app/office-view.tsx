@@ -27,6 +27,7 @@ import {
 } from "@/lib/munder-workflows";
 import { DEFAULT_SCHEDULE, type OfficeSchedule } from "@/lib/office-schedule";
 import { readActiveChatId, writeActiveChatId } from "@/lib/chat-continuity";
+import { emitChatSent } from "@/lib/chat-reply-alerts";
 import { harvestPhaseLabel } from "@/lib/harvest-theme";
 
 const TaskPanel = dynamic(() => import("./task-panel"), { ssr: false });
@@ -234,6 +235,7 @@ const OfficeComposer = memo(function OfficeComposer({
       setLastSent({ agent: target, sessionId: id });
       setSendStatus({ text: `Chat terkirim ke ${target.name} (bukan task)`, tone: "ok", key: Date.now(), hasAction: true });
       onMessageSent(target, message, id);
+      emitChatSent({ ws: workspaceId, sessionId: id, agentId: target.agentId, text: message });
       window.dispatchEvent(new CustomEvent("kantor:letter", { detail: { agentId: target.agentId } }));
     } catch (e) {
       setSendStatus({ text: e instanceof Error ? e.message : String(e), tone: "error", key: Date.now(), hasAction: false });

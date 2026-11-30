@@ -4,6 +4,7 @@ import { uploadAll } from "./file-picker";
 import { MANAGER } from "@/lib/manager";
 import CharacterFace from "./character-face";
 import { readActiveChatId, writeActiveChatId } from "@/lib/chat-continuity";
+import { emitChatSent } from "@/lib/chat-reply-alerts";
 import KlipiMascot, { type KlipiFx } from "./klipi-mascot";
 import {
   computeMicLevel,
@@ -738,6 +739,7 @@ export default function StaplerFull({
       setCelebrating(true);
       setTimeout(() => setCelebrating(false), 2800);
 
+      emitChatSent({ ws, sessionId: sid, agentId, text: bodyText });
       window.dispatchEvent(new CustomEvent("kantor:letter", { detail: { agentId } }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

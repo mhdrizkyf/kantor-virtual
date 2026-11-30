@@ -568,7 +568,12 @@ export async function deleteIssueMeta(wsPick: string | null | undefined, issueId
 }
 
 // ---- Ngobrol dengan worker (chat Multica) ----
-export type ChatSession = { id: string; agent_id: string; project_id: string | null; title: string; status: string; updated_at: string; created_at: string; last_message?: { content?: string } | null; unread_count?: number };
+export type ChatSession = {
+  id: string; agent_id: string; project_id: string | null; title: string; status: string;
+  updated_at: string; created_at: string;
+  last_message?: { id?: string; role?: string; content?: string; created_at?: string } | null;
+  unread_count?: number;
+};
 export type ChatMessage = { id: string; role: string; content: string; created_at: string; failure_reason: string | null; message_kind?: string; attachments?: Attachment[]; task_id?: string | null };
 
 export async function chatSessions(wsPick: string | null | undefined) {

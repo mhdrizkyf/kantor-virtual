@@ -10,8 +10,11 @@ import { sharedJson, useVisiblePoll } from "./visible-poll";
 import CharacterFace from "./character-face";
 import Stapler from "./stapler";
 import ThemeToggle from "./theme-toggle";
+import type { ChatReplyOpenTarget } from "./chat-reply-popups";
 
 const TaskPanel = dynamic(() => import("./task-panel"), { ssr: false });
+const ChatPanel = dynamic(() => import("./chat-panel"), { ssr: false });
+const ChatReplyPopups = dynamic(() => import("./chat-reply-popups"), { ssr: false });
 const Messages = dynamic(() => import("./messages"), { ssr: false });
 const Reminders = dynamic(() => import("./reminders"), { ssr: false });
 const Contacts = dynamic(() => import("./contacts"), { ssr: false });
@@ -122,6 +125,14 @@ export default function Shell({ buildings, current, section, roster = [], childr
   const [remindOpen, setRemindOpen] = useState(false);
   const [contactsOpen, setContactsOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [quickChat, setQuickChat] = useState<ChatReplyOpenTarget | null>(null);
+  const handleOpenReplyChat = useCallback((target: ChatReplyOpenTarget) => {
+    if (section === "kantor") {
+      window.dispatchEvent(new CustomEvent("kantor:chat", { detail: { agentId: target.agentId, sessionId: target.sessionId } }));
+      return;
+    }
+    setQuickChat(target);
+  }, [section]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -242,6 +253,7 @@ export default function Shell({ buildings, current, section, roster = [], childr
       {open && <div className="side-scrim" onClick={() => toggle(false)} />}
 
       <div className="shell-main">{children}</div>
+      <ChatReplyPopups ws={current.id} roster={roster} onOpenChat={handleOpenReplyChat} />
       <Stapler ws={current.id} />
 
       {inboxOpen && !task && (
@@ -293,6 +305,20 @@ export default function Shell({ buildings, current, section, roster = [], childr
           onOpenContacts={() => setContactsOpen(true)}
           onOpenInbox={() => setInboxOpen(true)}
         />
+      )}
+      {quickChat && (
+        <>
+          <div className="scrim" onClick={() => setQuickChat(null)} />
+          <ChatPanel
+            key={`${quickChat.agentId}:${quickChat.sessionId}`}
+            ws={current.id}
+            agent={{ id: quickChat.agentId, name: quickChat.agentName, emoji: null, face: quickChat.agentFace, role: quickChat.agentRole }}
+            laptopOn={true}
+            initialSessionId={quickChat.sessionId}
+            onClose={() => setQuickChat(null)}
+            onMakeTask={() => { setQuickChat(null); router.push(`/?ws=${encodeURIComponent(current.slug)}`); }}
+          />
+        </>
       )}
       {task && <div className="scrim" onClick={() => { setTask(null); loadItems(); }} />}
       {task && <TaskPanel id={task} ws={current.id} onClose={() => { setTask(null); loadItems(); }} onChanged={() => router.refresh()} />}
