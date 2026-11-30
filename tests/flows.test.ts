@@ -45,6 +45,21 @@ test("Office loading and critical Multica flows", async t => {
         "Accept-Ranges": "bytes", ...(partial ? { "Content-Range": "bytes 0-0/9" } : {}),
       } });
     }
+    if (path === "/api/attachments/big-html/content") {
+      return new Response("Payload Too Large", { status: 413 });
+    }
+    if (path === "/api/attachments/big-html/download") {
+      return new Response("<!doctype html><html><body><h1>Tools Playbook</h1></body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Content-Disposition": 'attachment; filename="index-toolsplaybook.html"' },
+      });
+    }
+    if (path === "/api/attachments/report-pdf/download") {
+      return new Response("%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF", {
+        status: 200,
+        headers: { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="q4-report.pdf"' },
+      });
+    }
     if (failCount && `${method} ${path}` === failPath) { failCount--; return respond({ error: "injected failure" }, 500); }
     if (path === "/api/workspaces" && method === "GET") return respond({ workspaces: [{ id: "w1", name: "Main", slug: "main" }, { id: "w2", name: "Other", slug: "other" }] });
     if (path === "/api/me") return respond({ id: "user", name: "Owner" });
@@ -299,6 +314,32 @@ test("Office loading and critical Multica flows", async t => {
       assert.equal(download.status, 206);
       assert.equal(download.headers.get("content-range"), "bytes 0-0/9");
       assert.match(download.headers.get("content-disposition") ?? "", /attachment; filename\*=UTF-8''weekly-report\.md/);
+
+      // HTML fallback when Multica /content returns 413 Payload Too Large
+      const htmlRes = await getFile(new Request("http://localhost/api/file/big-html?ws=w1&mode=text&name=index-toolsplaybook.html"), {
+        params: Promise.resolve({ id: "big-html" }),
+      });
+      assert.equal(htmlRes.status, 200);
+      assert.match(await htmlRes.text(), /Tools Playbook/);
+
+      // PDF inline guarantee even when upstream returns generic octet-stream + attachment
+      const pdfRes = await getFile(new Request("http://localhost/api/file/report-pdf?ws=w1&name=q4-report.pdf"), {
+        params: Promise.resolve({ id: "report-pdf" }),
+      });
+      assert.equal(pdfRes.status, 200);
+      assert.equal(pdfRes.headers.get("content-type"), "application/pdf");
+      assert.match(pdfRes.headers.get("content-disposition") ?? "", /^inline; filename\*=UTF-8''q4-report\.pdf/);
+
+      // Pure HTML/PDF viewer helpers keep sandbox origin-isolated and build clean PDF fragments
+      const { htmlSandboxValue, buildPdfFragment, appendFileQuery } = await import("../lib/viewer-utils");
+      const interactiveSandbox = htmlSandboxValue("interactive");
+      assert.match(interactiveSandbox, /allow-scripts/);
+      assert.ok(!interactiveSandbox.includes("allow-same-origin"), "interactive HTML sandbox must never allow-same-origin");
+      assert.equal(htmlSandboxValue("static"), "");
+      assert.equal(buildPdfFragment({ page: 3, zoom: 125 }), "#page=3&zoom=125");
+      assert.equal(buildPdfFragment({ page: 1, zoom: "fit" }), "#page=1&view=FitH");
+      assert.equal(appendFileQuery("/api/file/x?ws=w1", { mode: "text" }), "/api/file/x?ws=w1&mode=text");
+      assert.equal(appendFileQuery("/api/files", { file: "a.pdf" }), "/api/files?file=a.pdf");
     });
   } finally {
     globalThis.fetch = originalFetch;

@@ -602,11 +602,44 @@ export async function markChatRead(wsPick: string | null | undefined, sessionId:
 }
 
 // ---- File: isi teks (untuk pratinjau) dan file asli ----
+const MAX_PREVIEW_TEXT_BYTES = 16 * 1024 * 1024; // 16 MB safe cap for HTML/text previews
+
+async function readTextLimited(res: Response, maxBytes = MAX_PREVIEW_TEXT_BYTES): Promise<string> {
+  const len = Number(res.headers.get("content-length"));
+  if (Number.isFinite(len) && len > maxBytes) {
+    await res.body?.cancel();
+    throw new Error(`File is too large to preview (${Math.round(len / 1048576)} MB, max ${Math.round(maxBytes / 1048576)} MB).`);
+  }
+  if (!res.body) return res.text();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error(`File is too large to preview (max ${Math.round(maxBytes / 1048576)} MB).`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total).toString("utf8");
+}
+
 export async function fileText(wsPick: string | null | undefined, id: string) {
   const ws = await workspace(wsPick);
   const res = await fetch(`${API}/api/attachments/${id}/content`, { headers: { Authorization: `Bearer ${token()}`, "X-Workspace-ID": ws.id }, cache: "no-store" });
-  if (!res.ok) throw new Error(`Could not read the file (${res.status})`);
-  return res.text();
+  if (res.ok) return readTextLimited(res);
+  // Multica's /content endpoint returns 413/415 for larger HTML/text playbooks; fall back to raw /download stream.
+  if (res.status === 413 || res.status === 415 || res.status === 404) {
+    await res.body?.cancel();
+    const raw = await fileRaw(ws.id, id);
+    if (!raw.ok) throw new Error(`Could not read the file (${raw.status})`);
+    return readTextLimited(raw);
+  }
+  throw new Error(`Could not read the file (${res.status})`);
 }
 export async function fileRaw(wsPick: string | null | undefined, id: string, range?: string | null) {
   const ws = await workspace(wsPick);

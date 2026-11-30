@@ -8,23 +8,48 @@ import { officeToHtml } from "@/lib/office-preview";
 
 export const dynamic = "force-dynamic";
 
-const TYPES: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+const MAX_LOCAL_TEXT_BYTES = 16 * 1024 * 1024;
 
-/** ?path= lists a folder; ?file=&mode=text|office previews a file; ?file= alone serves it (images and PDFs only inline). */
+/** ?path= lists a folder; ?file=&mode=text|office previews a file; ?file= alone serves it (images, media, and PDFs inline). */
 export async function GET(req: Request) {
   const u = new URL(req.url);
   try {
     const file = u.searchParams.get("file");
     if (file !== null) {
       const { p } = safePath(file);
-      if (!existsSync(p) || statSync(p).isDirectory()) return new Response("File not found.", { status: 404 });
+      if (!existsSync(p)) return new Response("File not found.", { status: 404 });
+      const st = statSync(p);
+      if (st.isDirectory()) return new Response("File not found.", { status: 404 });
       const mode = u.searchParams.get("mode");
-      if (mode === "text") return new Response(readFileSync(p, "utf8"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      if (mode === "text") {
+        if (st.size > MAX_LOCAL_TEXT_BYTES) return new Response("File is too large to preview (max 16 MB).", { status: 413 });
+        return new Response(readFileSync(p, "utf8"), { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+      }
       if (mode === "office") return new Response(officeToHtml(basename(p), readFileSync(p)), { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
       const ext = basename(p).toLowerCase().split(".").pop() ?? "";
       const type = TYPES[ext];
-      const headers = new Headers({ "X-Content-Type-Options": "nosniff", "Content-Type": type ?? "application/octet-stream" });
-      headers.set("Content-Disposition", `${type ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(basename(p))}`);
+      const forceDownload = u.searchParams.get("download") === "1";
+      const headers = new Headers({
+        "X-Content-Type-Options": "nosniff",
+        "Content-Type": type ?? "application/octet-stream",
+        "Content-Length": String(st.size),
+      });
+      headers.set("Content-Disposition", `${!forceDownload && type ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(basename(p))}`);
       return new Response(Readable.toWeb(createReadStream(p)) as ReadableStream, { headers });
     }
     return NextResponse.json({ ...syncInfo(), entries: list(u.searchParams.get("path") ?? "") });

@@ -11,7 +11,7 @@ export default function AttachmentViewer({ id, ws, workspaceName, name, contentT
   const [copied, setCopied] = useState(false);
   const [fit, setFit] = useState(true);
   const kind = kindOf(name);
-  const url = `/api/file/${encodeURIComponent(id)}?ws=${encodeURIComponent(ws)}`;
+  const url = `/api/file/${encodeURIComponent(id)}?ws=${encodeURIComponent(ws)}&name=${encodeURIComponent(name)}`;
   const file = { id, name, url };
   const copy = async () => {
     try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); }
