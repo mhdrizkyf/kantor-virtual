@@ -12,7 +12,7 @@
   if (!O) return;
 
   var ASSET_BASE = '/art/stardew-v1/';
-  var ASSET_VER = '?v=18';
+  var ASSET_VER = '?v=19';
   var ASSETS = {
     bg: { uri: ASSET_BASE + 'farmhouse-bg@2x.png', w: 768, h: 448 },
     meadow: { uri: ASSET_BASE + 'meadow-tile@2x.png', w: 96, h: 96 },
@@ -77,7 +77,13 @@
     return null;
   }
 
-  function paintSurroundings(cv, width, height, stageWidth, stageHeight, pack, phase) {
+  function rainWashColor(phase) {
+    if (phase === 'night') return 'rgba(18, 36, 66, 0.18)';
+    if (phase === 'sunset') return 'rgba(42, 60, 88, 0.15)';
+    return 'rgba(38, 66, 98, 0.14)';
+  }
+
+  function paintSurroundings(cv, width, height, stageWidth, stageHeight, pack, phase, weather) {
     if (!cv || !pack) return;
     var T = O.T || 16;
     cv.width = Math.max(1, Math.round(width));
@@ -184,6 +190,10 @@
       g.fillStyle = wash;
       g.fillRect(0, 0, cv.width, cv.height);
     }
+    if (weather === 'rain') {
+      g.fillStyle = rainWashColor(phase);
+      g.fillRect(0, 0, cv.width, cv.height);
+    }
   }
 
   var FIREFLIES = [
@@ -216,12 +226,155 @@
     { x0: 470, y0: 402, vx: 10, vy: 4.9, p: 3.1, col: '#ffb8ce' },
   ];
 
+  var RAINDROPS = [];
+  for (var rd = 0; rd < 44; rd++) {
+    RAINDROPS.push({
+      x0: (rd * 73 + 19) % 768,
+      y0: (rd * 41 + 7) % 448,
+      spd: 145 + (rd % 5) * 24,
+      len: 5 + (rd % 3) * 2,
+      zone: rd % 3 === 0 ? 'north' : rd % 3 === 1 ? 'south' : 'sides',
+    });
+  }
+
+  var CELEBRATE_COLORS = ['#ffe066', '#5be882', '#ff8a65', '#75d4f5', '#fff8dc', '#f48fb1'];
+
   function drawWarmGlow(g, cx, cy, r, rgbaCenter) {
+    if (typeof g.createRadialGradient !== 'function') return;
     var rg = g.createRadialGradient(cx, cy, 1, cx, cy, r);
     rg.addColorStop(0, rgbaCenter);
     rg.addColorStop(1, 'rgba(255, 196, 102, 0)');
     g.fillStyle = rg;
     g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+
+  function drawWindowSunbeams(g, T, phase, weather, t) {
+    if (weather === 'rain') return;
+    if (typeof g.createLinearGradient !== 'function' || typeof g.beginPath !== 'function') return;
+    var winN = [3, 12, 19, 31, 40, 44];
+    var topColor = 'rgba(255, 245, 200, 0.16)';
+    var midColor = 'rgba(255, 236, 178, 0.07)';
+    var slantX = 16;
+    var beamLen = 54;
+    if (phase === 'morning') {
+      topColor = 'rgba(255, 224, 168, 0.21)';
+      midColor = 'rgba(255, 204, 138, 0.09)';
+      slantX = 24;
+      beamLen = 58;
+    } else if (phase === 'sunset') {
+      topColor = 'rgba(255, 178, 92, 0.24)';
+      midColor = 'rgba(255, 148, 68, 0.10)';
+      slantX = -22;
+      beamLen = 56;
+    } else if (phase === 'night') {
+      topColor = 'rgba(176, 206, 255, 0.10)';
+      midColor = 'rgba(148, 184, 240, 0.04)';
+      slantX = 10;
+      beamLen = 40;
+    }
+    g.save();
+    for (var i = 0; i < winN.length; i++) {
+      var wx = winN[i] * T + 3;
+      var wy = 3 * T + 1;
+      var ww = 2 * T - 6;
+      var grad = g.createLinearGradient(wx, wy, wx + slantX, wy + beamLen);
+      grad.addColorStop(0, topColor);
+      grad.addColorStop(0.55, midColor);
+      grad.addColorStop(1, 'rgba(255, 240, 196, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(wx, wy);
+      g.lineTo(wx + ww, wy);
+      g.lineTo(wx + ww + slantX + 6, wy + beamLen);
+      g.lineTo(wx + slantX - 4, wy + beamLen);
+      g.closePath();
+      g.fill();
+
+      // Gentle drifting sun dust motes floating inside daytime/morning/sunset shafts
+      if (phase !== 'night') {
+        for (var m = 0; m < 2; m++) {
+          var prog = (t * 0.16 + i * 0.29 + m * 0.52) % 1;
+          var mx = wx + 5 + ((i * 7 + m * 11) % Math.max(8, ww - 8)) + slantX * prog + Math.sin(t * 1.4 + i + m) * 2;
+          var my = wy + 6 + prog * (beamLen - 14);
+          var ma = Math.sin(prog * 3.14159) * 0.42;
+          g.fillStyle = 'rgba(255, 250, 224, ' + ma.toFixed(2) + ')';
+          g.fillRect(Math.round(mx), Math.round(my), 1, 1);
+        }
+      }
+    }
+    g.restore();
+  }
+
+  function drawDeskMiniAccessory(g, x, y, dir, seat, dec, phase, weather) {
+    // Only add extra personalized miniature props when the desk corner has breathing room
+    // (or in the open center-edge opposite existing mug/plant) so desks never look cluttered.
+    var kind = seat % 3;
+    var ay = dir === 'north' ? y + 10 : y + 11;
+    if (dec === 'mug') {
+      // Plant side (right) is free!
+      var rx = x + 25;
+      if (kind === 0) {
+        // Open miniature studio notebook + red bookmark
+        g.fillStyle = '#3b2419';
+        g.fillRect(rx, ay, 7, 5);
+        g.fillStyle = '#fbf7ee';
+        g.fillRect(rx + 1, ay + 1, 5, 3);
+        g.fillStyle = '#c8bfb0';
+        g.fillRect(rx + 3, ay + 1, 1, 3);
+        g.fillStyle = '#d9534f';
+        g.fillRect(rx + 5, ay + 3, 1, 2);
+      } else if (kind === 1) {
+        // Mini yellow sticky-note pad + tiny pencil
+        g.fillStyle = '#b59c45';
+        g.fillRect(rx + 1, ay + 1, 5, 5);
+        g.fillStyle = '#ffe985';
+        g.fillRect(rx + 1, ay, 5, 4);
+        g.fillStyle = '#7a6830';
+        g.fillRect(rx + 2, ay + 1, 3, 1);
+      } else {
+        // Miniature warm brass studio desk lamp
+        g.fillStyle = '#5c401f';
+        g.fillRect(rx + 2, ay + 3, 4, 2);
+        g.fillStyle = '#d9a94e';
+        g.fillRect(rx + 3, ay + 1, 2, 2);
+        g.fillStyle = '#f2cf7e';
+        g.fillRect(rx + 1, ay - 1, 5, 2);
+        if (phase === 'sunset' || phase === 'night' || weather === 'rain') {
+          g.fillStyle = 'rgba(255, 232, 150, 0.9)';
+          g.fillRect(rx + 2, ay + 1, 3, 1);
+        }
+      }
+    } else if (dec === 'plant') {
+      // Mug side (left) is free!
+      var lx = x + 4;
+      if (kind === 0) {
+        g.fillStyle = '#3b2419';
+        g.fillRect(lx, ay, 7, 5);
+        g.fillStyle = '#fbf7ee';
+        g.fillRect(lx + 1, ay + 1, 5, 3);
+        g.fillStyle = '#c8bfb0';
+        g.fillRect(lx + 3, ay + 1, 1, 3);
+        g.fillStyle = '#5aa3d6';
+        g.fillRect(lx + 1, ay + 2, 2, 1);
+      } else {
+        g.fillStyle = '#b59c45';
+        g.fillRect(lx + 1, ay + 1, 5, 5);
+        g.fillStyle = '#ffe985';
+        g.fillRect(lx + 1, ay, 5, 4);
+        g.fillStyle = '#7a6830';
+        g.fillRect(lx + 2, ay + 2, 3, 1);
+      }
+    } else if (dec === 'none') {
+      // Neat twin studio setup: mini notebook on left + brass desk lamp on right
+      g.fillStyle = '#3b2419';
+      g.fillRect(x + 4, ay, 7, 5);
+      g.fillStyle = '#fbf7ee';
+      g.fillRect(x + 5, ay + 1, 5, 3);
+      g.fillStyle = '#d9a94e';
+      g.fillRect(x + 26, ay + 1, 4, 3);
+      g.fillStyle = '#f2cf7e';
+      g.fillRect(x + 25, ay - 1, 5, 2);
+    }
   }
 
   function drawHarvestClock(g, T, phase) {
@@ -249,10 +402,12 @@
     }
   }
 
-  function install(scene, pack, retinaPack, initialPhase) {
+  function install(scene, pack, retinaPack, initialPhase, initialWeather) {
     if (!scene || !pack || scene.harvestTheme) return false;
     var T = O.T || 16;
     var phase = initialPhase || 'day';
+    var weather = initialWeather === 'rain' ? 'rain' : 'clear';
+    var celebrations = [];
     var prevTime = scene.time;
     // Neutralize generic flat night overlay in office.js so Harvest Moon draws its own rich lighting.
     scene.time = 12;
@@ -275,11 +430,28 @@
       // Full crisp 2x Retina Harvest Moon Farmhouse background!
       drawImg(g, pack, 'bg', 0, 0, this.W, this.H);
 
-      // 1. Shimmering garden duck pond ripples (north-east meadow)
+      // 1. Shimmering garden duck pond ripples (north-east meadow) + Cozy Rain concentric rings!
       var pShift = Math.sin(t * 2.1) * 2;
       g.fillStyle = 'rgba(232, 250, 255, 0.72)';
       g.fillRect(Math.round(38.1 * T + pShift), 15, 7, 1);
       g.fillRect(Math.round(38.6 * T - pShift), 19, 5, 1);
+      if (weather === 'rain') {
+        var pondDrops = [[38.1 * T + 2, 16], [38.9 * T + 1, 20], [37.7 * T + 3, 19]];
+        for (var pd = 0; pd < pondDrops.length; pd++) {
+          var pr = (t * 1.15 + pd * 0.34) % 1;
+          var rad = Math.round(1 + pr * 5);
+          var pa = (1 - pr) * 0.62;
+          g.fillStyle = 'rgba(220, 244, 255, ' + pa.toFixed(2) + ')';
+          var pcx = Math.round(pondDrops[pd][0]);
+          var pcy = Math.round(pondDrops[pd][1]);
+          g.fillRect(pcx - rad, pcy, rad * 2 + 1, 1);
+          g.fillRect(pcx - Math.max(1, rad - 1), pcy - Math.max(1, Math.floor(rad / 2)), Math.max(2, (rad - 1) * 2 + 1), 1);
+          g.fillRect(pcx - Math.max(1, rad - 1), pcy + Math.max(1, Math.floor(rad / 2)), Math.max(2, (rad - 1) * 2 + 1), 1);
+        }
+      }
+
+      // 1b. Natural Diagonal Window Sunbeams (Light Shafts) across floorboards from North windows!
+      drawWindowSunbeams(g, T, phase, weather, t);
 
       // 2. Cozy crackling embers in the Lounge brick hearth (x=11.7*T, y=20.7*T) & modern espresso warm light
       var flicker = 0.75 + 0.25 * Math.sin(t * 11) * Math.cos(t * 7);
@@ -335,10 +507,11 @@
         g.fillStyle = '#303545';
         g.fillRect(x + 11, d.seat === 'n' ? y + 4 : y + 8, 10, 6);
       }
-      // Rustic ceramic farmhouse mug & potted sprout herb
+      // Rustic ceramic farmhouse mug, potted sprout herb & personalized miniature studio accessories
       var dec = O.retinaWorkstation ? O.retinaWorkstation.decorMode(seat) : 'both';
       if (dec === 'both' || dec === 'mug') drawImg(g, pack, 'mug', x + off.mug[0], y + off.mug[1]);
       if (dec === 'both' || dec === 'plant') drawImg(g, pack, 'herb', x + off.plant[0], y + off.plant[1]);
+      if (seat !== 8) drawDeskMiniAccessory(g, x, y, dir, seat, dec, phase, weather);
     };
 
     scene.drawCampusChair = function (g, d, front) {
@@ -552,6 +725,37 @@
       }
     }
 
+    function triggerCelebrate(agentId) {
+      if (!agentId || !scene.agents) return false;
+      var a = null;
+      for (var i = 0; i < scene.agents.length; i++) {
+        if (scene.agents[i].id === agentId) { a = scene.agents[i]; break; }
+      }
+      if (!a) return false;
+      var cx = a.fx || 0;
+      var cy = (a.fy || 0) - 24;
+      if (!cx && scene.L && scene.L.desks && scene.L.desks[a.desk]) {
+        var d = scene.L.desks[a.desk];
+        cx = d.x * T + 16;
+        cy = d.y * T - 6;
+      }
+      var startT = scene.t || 0;
+      var particles = [];
+      for (var k = 0; k < 14; k++) {
+        var angle = -Math.PI * 0.85 + (k / 13) * (Math.PI * 0.7) + ((k % 3) - 1) * 0.08;
+        var speed = 16 + (k % 4) * 7;
+        particles.push({
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 8,
+          col: CELEBRATE_COLORS[k % CELEBRATE_COLORS.length],
+          star: k % 3 === 0,
+        });
+      }
+      celebrations.push({ x: cx, y: cy, startT: startT, dur: 2.2, particles: particles });
+      if (typeof scene.draw === 'function') scene.draw();
+      return true;
+    }
+
     scene.onDraw = function (g) {
       if (typeof orig.onDraw === 'function') orig.onDraw.call(this, g);
       var t = this.t || 0;
@@ -559,14 +763,54 @@
       // Render lively interactive Chickens, Cats & Rabbits around the workspace & gardens!
       updateAndDrawCritters(g, t);
 
-      // Time-of-day atmospheric lighting glaze
+      // Time-of-day atmospheric lighting glaze + optional Cozy Rain overcast wash
       var wash = phaseWashColor(phase);
       if (wash) {
         g.fillStyle = wash;
         g.fillRect(0, 0, this.W, this.H);
       }
+      if (weather === 'rain') {
+        g.fillStyle = rainWashColor(phase);
+        g.fillRect(0, 0, this.W, this.H);
+      }
 
-      if (phase === 'day' || phase === 'morning') {
+      // Dynamic Laptop Screen Glow for actively working agents (subtle in day, richer at dusk/night/rain!)
+      if (this.agents && this.agents.length && typeof g.save === 'function') {
+        var screenBoost = phase === 'night' ? 0.42 : phase === 'sunset' ? 0.34 : weather === 'rain' ? 0.30 : 0.20;
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        for (var wi = 0; wi < this.agents.length; wi++) {
+          var wa = this.agents[wi];
+          if (wa.hidden || wa.state !== 'seat' || !wa.busy) continue;
+          var wd = this.L && this.L.desks ? this.L.desks[wa.desk] : null;
+          if (!wd) continue;
+          var shimmer = 0.85 + 0.15 * Math.sin(t * 2.2 + wa.desk * 1.7);
+          var sxGlow = wd.x * T + 16;
+          var syGlow = wd.y * T + (wd.seat === 'n' ? 4 : 6);
+          drawWarmGlow(g, sxGlow, syGlow, 24, 'rgba(138, 214, 255, ' + (screenBoost * shimmer).toFixed(2) + ')');
+        }
+        g.restore();
+      }
+
+      if (weather === 'rain') {
+        // Gentle diagonal Cozy Rain streaks in exterior gardens & farmhouse perimeter + tiny splashes!
+        for (var ri = 0; ri < RAINDROPS.length; ri++) {
+          var drop = RAINDROPS[ri];
+          var ry = (drop.y0 + t * drop.spd) % this.H;
+          var rx = (drop.x0 - t * (drop.spd * 0.24) + this.W * 8) % this.W;
+          var inOutdoor = ry < 40 || ry > 392 || rx < 20 || rx > this.W - 20;
+          if (!inOutdoor) continue;
+          g.fillStyle = phase === 'night' ? 'rgba(176, 214, 255, 0.48)' : 'rgba(218, 240, 255, 0.56)';
+          for (var seg = 0; seg < drop.len; seg += 2) {
+            g.fillRect(Math.round(rx - seg * 0.25), Math.round(ry + seg), 1, 2);
+          }
+          if ((Math.floor(t * 6 + ri) % 5 === 0) && (ry > 398 || ry < 26)) {
+            g.fillStyle = 'rgba(228, 246, 255, 0.52)';
+            g.fillRect(Math.round(rx - 2), Math.round(ry + drop.len), 1, 1);
+            g.fillRect(Math.round(rx + 2), Math.round(ry + drop.len), 1, 1);
+          }
+        }
+      } else if (phase === 'day' || phase === 'morning') {
         // Gentle fluttering pastel butterflies over the outdoor gardens!
         for (var b = 0; b < BUTTERFLIES.length; b++) {
           var bf = BUTTERFLIES[b];
@@ -591,8 +835,8 @@
         }
       }
 
-      if (phase === 'sunset' || phase === 'night') {
-        var glowStrength = phase === 'night' ? 1.0 : 0.48;
+      if (phase === 'sunset' || phase === 'night' || weather === 'rain') {
+        var glowStrength = phase === 'night' ? 1.0 : phase === 'sunset' ? 0.52 : 0.34;
         g.save();
         g.globalCompositeOperation = 'lighter';
 
@@ -626,18 +870,49 @@
           drawWarmGlow(g, d.x * T + 16, d.y * T + 4, a.busy ? 32 : 22, 'rgba(255, 212, 120, ' + alphaDesk.toFixed(2) + ')');
         }
 
-        // Softly pulsing Harvest Moon fireflies drifting across the meadows!
-        for (var f = 0; f < FIREFLIES.length; f++) {
-          var ff = FIREFLIES[f];
-          var fx2 = ff.x + Math.sin(t * ff.f + ff.p) * ff.sx;
-          var fy2 = ff.y + Math.cos(t * ff.f * 1.4 + ff.p) * ff.sy;
-          var pulse = (0.35 + 0.65 * Math.abs(Math.sin(t * 2.4 + ff.p))) * glowStrength;
-          drawWarmGlow(g, fx2, fy2, 7, 'rgba(255, 232, 122, ' + (0.65 * pulse).toFixed(2) + ')');
-          g.fillStyle = 'rgba(255, 250, 200, ' + pulse.toFixed(2) + ')';
-          g.fillRect(Math.round(fx2), Math.round(fy2), 2, 2);
+        // Softly pulsing Harvest Moon fireflies drifting across the meadows (clear evenings/nights only)!
+        if ((phase === 'sunset' || phase === 'night') && weather !== 'rain') {
+          for (var f = 0; f < FIREFLIES.length; f++) {
+            var ff = FIREFLIES[f];
+            var fx2 = ff.x + Math.sin(t * ff.f + ff.p) * ff.sx;
+            var fy2 = ff.y + Math.cos(t * ff.f * 1.4 + ff.p) * ff.sy;
+            var pulse = (0.35 + 0.65 * Math.abs(Math.sin(t * 2.4 + ff.p))) * glowStrength;
+            drawWarmGlow(g, fx2, fy2, 7, 'rgba(255, 232, 122, ' + (0.65 * pulse).toFixed(2) + ')');
+            g.fillStyle = 'rgba(255, 250, 200, ' + pulse.toFixed(2) + ')';
+            g.fillRect(Math.round(fx2), Math.round(fy2), 2, 2);
+          }
         }
 
         g.restore();
+      }
+
+      // Task-Approval Celebration Sparkle & Pixel Confetti Bursts!
+      if (celebrations.length) {
+        for (var ci = celebrations.length - 1; ci >= 0; ci--) {
+          var cb = celebrations[ci];
+          var age = t - cb.startT;
+          if (age < 0) age = 0;
+          if (age > cb.dur) {
+            celebrations.splice(ci, 1);
+            continue;
+          }
+          var fade = 1 - age / cb.dur;
+          g.save();
+          g.globalAlpha = Math.max(0, Math.min(1, fade * 1.25));
+          for (var pi2 = 0; pi2 < cb.particles.length; pi2++) {
+            var pt2 = cb.particles[pi2];
+            var px2 = Math.round(cb.x + pt2.vx * age);
+            var py2 = Math.round(cb.y + pt2.vy * age + 18 * age * age);
+            g.fillStyle = pt2.col;
+            if (pt2.star) {
+              g.fillRect(px2, py2 - 1, 1, 3);
+              g.fillRect(px2 - 1, py2, 3, 1);
+            } else {
+              g.fillRect(px2, py2, 2, 2);
+            }
+          }
+          g.restore();
+        }
       }
     };
 
@@ -648,6 +923,12 @@
         phase = next || 'day';
         scene.draw();
       },
+      getWeather: function () { return weather; },
+      setWeather: function (next) {
+        weather = next === 'rain' ? 'rain' : 'clear';
+        scene.draw();
+      },
+      celebrate: triggerCelebrate,
       getCritters: function () { return critters; },
       petCritter: petCritter,
       uninstall: function () {

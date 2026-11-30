@@ -3,9 +3,11 @@ import type { FloorPropKind } from "./munder-workflows";
 export type FloorTheme = "harvest";
 export type HarvestLightingMode = "auto" | "morning" | "day" | "sunset" | "night";
 export type HarvestPhase = "morning" | "day" | "sunset" | "night";
+export type HarvestWeatherMode = "clear" | "rain";
 
 export const FLOOR_THEME_STORAGE_KEY = "kantor-floor-theme";
 export const HARVEST_LIGHTING_STORAGE_KEY = "kantor-harvest-lighting";
+export const HARVEST_WEATHER_STORAGE_KEY = "kantor-harvest-weather";
 
 export function parseFloorTheme(_raw?: string | null): FloorTheme {
   return "harvest";
@@ -14,6 +16,14 @@ export function parseFloorTheme(_raw?: string | null): FloorTheme {
 export function parseHarvestLighting(raw?: string | null): HarvestLightingMode {
   if (raw === "morning" || raw === "day" || raw === "sunset" || raw === "night") return raw;
   return "auto";
+}
+
+export function parseHarvestWeather(raw?: string | null): HarvestWeatherMode {
+  return raw === "rain" ? "rain" : "clear";
+}
+
+export function harvestWeatherLabel(weather: HarvestWeatherMode): string {
+  return weather === "rain" ? "Hujan Rintik" : "Cerah";
 }
 
 /** Resolve the current local hour (0..23) in the workspace timezone safely. */

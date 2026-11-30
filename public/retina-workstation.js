@@ -154,7 +154,7 @@
       var preset=FACE_IDS.includes(a.retinaFaceId)?a.retinaFaceId:null;
       var key=preset?'character.preset.'+preset+'.'+dir+'.'+frame:'character.base.'+dir+'.'+frame;
       var y=a.fy-(a.state==='held'?38:31);
-      if(a.state==='seat' && a.busy && Math.sin((a.typing||0)*9)>.6)y+=1;
+      // Keep seated working agents calm and steady at their desk (active screen glow signals focus without body jitter).
       if(a.state==='held'){
         ctx.fillStyle='rgba(20,20,30,.22)';ctx.fillRect(Math.round(a.fx-6),Math.round(a.fy+2),12,2);
       }

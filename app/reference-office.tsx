@@ -38,13 +38,14 @@ import {
   isActorAbsentFromDesk,
   planLunchErrands,
   planWorkdayLifeStep,
+  planWorkingStretchStroll,
   resolveHumanFaces,
   seatPointFor,
   walkableAdjacentTiles,
   WASHROOM_BOUNDS,
 } from '@/lib/office-engine';
 import type { Handover } from './handover';
-import { floorPropLabel, type FloorTheme, type HarvestPhase } from '@/lib/harvest-theme';
+import { floorPropLabel, type FloorTheme, type HarvestPhase, type HarvestWeatherMode } from '@/lib/harvest-theme';
 import type { OfficePhase } from '@/lib/office-time';
 
 // The campus extends the MIT procedural engine with a shared floor plan and custom artwork.
@@ -53,13 +54,13 @@ type Vendor = any;
 let loading: Promise<void> | undefined;
 function load() {
   return loading ??= (async () => {
-    for (const name of ['/vendor/munder/avatars.js', '/vendor/munder/office.js?v=2', '/office-campus.js']) await new Promise<void>((resolve, reject) => {
+    for (const name of ['/vendor/munder/avatars.js', '/vendor/munder/office.js?v=3', '/office-campus.js']) await new Promise<void>((resolve, reject) => {
       const s = document.createElement('script'); s.src = name; s.onload = () => resolve(); s.onerror = () => reject(new Error('Could not load office artwork')); document.head.appendChild(s);
     });
     const art = new Image(); art.src = '/art/office-reference.png'; await art.decode();
     (window as unknown as { MDOffice: Vendor }).MDOffice.campusArt = art;
     // Optional Phase 03 Retina workstation & Stardew Valley scene adapters.
-    for (const extra of ['/retina-workstation.js?v=2', '/office-harvest.js?v=18']) {
+    for (const extra of ['/retina-workstation.js?v=3', '/office-harvest.js?v=19']) {
       await new Promise<void>(resolve => {
         const script = document.createElement('script');
         script.src = extra;
@@ -103,6 +104,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
   reviewTasksByAgent = {},
   floorTheme = 'harvest',
   harvestPhase = 'day',
+  harvestWeather = 'clear',
   paused = false,
   onDesk,
   onQuickChat,
@@ -131,6 +133,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
   reviewTasksByAgent?: Record<string, ReviewTaskInfo>;
   floorTheme?: FloorTheme;
   harvestPhase?: HarvestPhase;
+  harvestWeather?: HarvestWeatherMode;
   paused?: boolean;
   onDesk: (d: Desk) => void;
   onQuickChat?: (d: Desk) => void;
@@ -166,7 +169,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
         try {
           const pack = await O.harvest.load();
           if (active && surroundings.current) {
-            O.harvest.paintSurroundings(surroundings.current, size.frameWidth, size.frameHeight, size.width, size.height, pack, harvestPhase);
+            O.harvest.paintSurroundings(surroundings.current, size.frameWidth, size.frameHeight, size.width, size.height, pack, harvestPhase, harvestWeather);
             return;
           }
         } catch {
@@ -178,7 +181,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
       }
     }).catch(() => { });
     return () => { active = false; };
-  }, [size, floorTheme, harvestPhase]);
+  }, [size, floorTheme, harvestPhase, harvestWeather]);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Vendor>(null);
@@ -434,6 +437,9 @@ const ReferenceOffice = memo(function ReferenceOffice({
       if (!s || !agentId) return;
       const a = s.get(agentId);
       if (a) { a.hidden = false; s.bubble(agentId, kind, 4); }
+      if (s.harvestTheme && typeof s.harvestTheme.celebrate === 'function') {
+        s.harvestTheme.celebrate(agentId);
+      }
     };
     const speech = (event: Event) => {
       const detail = (event as CustomEvent<{
@@ -493,6 +499,9 @@ const ReferenceOffice = memo(function ReferenceOffice({
           3600,
           dlg.replyPixel
         );
+        if (detail.kind === 'approve' && scene.current?.harvestTheme && typeof scene.current.harvestTheme.celebrate === 'function') {
+          scene.current.harvestTheme.celebrate(detail.toId);
+        }
       }, 1050);
     };
     const ownerStroll = (event: Event) => {
@@ -1269,10 +1278,48 @@ const ReferenceOffice = memo(function ReferenceOffice({
         actor.target = { x: step.spot.x, y: step.spot.y, face: step.spot.face, kind: step.targetKind };
         showTransient({ actorId: step.agentId, tone: 'coffee', badge: step.spot.badge, text: step.line }, 3400, step.bubbleKind);
       }, 12000);
+      // Rare, calm stretch stroll for actively working agents:
+      // Working teammates stay focused at their desks, with at most 1 taking a brief ~4s refresh walk every ~2.5-3 min.
+      let workingStretchSeed = 1;
+      const workingStretchTimer = setInterval(() => {
+        if (document.hidden || latest.current.paused || latest.current.offDuty || latest.current.lunch || !s.running) return;
+        const workingDesks = shownRef.current.filter(d => {
+          const a = s.get(d.agentId);
+          return a && !a.hidden && a.busy && !a.huddleHold && !a.reviewHold && a.state === 'seat';
+        });
+        if (!workingDesks.length) return;
+        const workingStrollingCount = shownRef.current.filter(d => {
+          const a = s.get(d.agentId);
+          return a && !a.hidden && a.busy && !a.huddleHold && !a.reviewHold && (a.state === 'walk' || a.state === 'errand');
+        }).length;
+        const occupied = new Set<string>();
+        for (const ag of s.agents) {
+          if (ag.target && typeof ag.target.x === 'number') occupied.add(`${ag.target.x},${ag.target.y}`);
+        }
+        const plan = planWorkingStretchStroll({
+          workingDesks,
+          workingStrollingCount,
+          occupiedKeys: occupied,
+          seed: workingStretchSeed,
+          isWalkable: (x, y) => !!s.walk[y]?.[x],
+        });
+        if (!plan) return;
+        workingStretchSeed = plan.nextSeed;
+        const actor = s.get(plan.agentId);
+        if (!actor) return;
+        const path = s.path(actor.x, actor.y, plan.spot.x, plan.spot.y);
+        if (!path || !path.length) return;
+        actor.state = 'walk';
+        actor.path = path;
+        actor.then = 'errand';
+        actor.target = { x: plan.spot.x, y: plan.spot.y, face: plan.spot.face, kind: 'coffee' };
+        showTransient({ actorId: plan.agentId, tone: 'coffee', badge: 'Peregangan', text: plan.line }, 3600, plan.spot.bubbleKind);
+      }, 150000);
       cleanup = () => {
         s.stop();
         clearInterval(clockTimer);
         clearInterval(lifeTimer);
+        clearInterval(workingStretchTimer);
         clearTimeout(ownerFirstStroll);
         clearInterval(ownerLifeTimer);
         if (ownerStrollRef.current?.replyTimer) clearTimeout(ownerStrollRef.current.replyTimer);
@@ -1335,10 +1382,11 @@ const ReferenceOffice = memo(function ReferenceOffice({
     if (floorTheme === 'harvest') {
       if (s.harvestTheme) {
         s.harvestTheme.setPhase(harvestPhase);
+        if (typeof s.harvestTheme.setWeather === 'function') s.harvestTheme.setWeather(harvestWeather);
       } else {
         void O.harvest.load().then((pack: unknown) => {
           if (active && scene.current === s && !s.harvestTheme) {
-            O.harvest.install(s, pack, retinaPackRef.current, harvestPhase);
+            O.harvest.install(s, pack, retinaPackRef.current, harvestPhase, harvestWeather);
           }
         }).catch((reason: unknown) => {
           console.warn('[Kantor Harvest] Could not activate Harvest Moon theme:', reason);
@@ -1348,7 +1396,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
       s.harvestTheme.uninstall();
     }
     return () => { active = false; };
-  }, [floorTheme, harvestPhase, sceneReady]);
+  }, [floorTheme, harvestPhase, harvestWeather, sceneReady]);
 
   function handleBubbleClick(item: SpeechBubbleItem) {
     if (item.issueId && item.ws && onOpenTask) {

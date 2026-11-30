@@ -170,3 +170,54 @@ export function planWorkdayLifeStep(opts: {
     nextSeed,
   };
 }
+
+const WORKING_STRETCH_LINES = [
+  "Peregangan sebentar, lalu lanjut fokus 💪",
+  "Ambil minum dulu biar tetap segar 💧",
+  "Seduh kopi sebentar, habis ini lanjut kerja ☕",
+  "Jalan santai sebentar biar mata segar 🌿",
+];
+
+export type WorkingStretchPlan = {
+  agentId: string;
+  spot: NaturalActivitySpot;
+  line: string;
+  nextSeed: number;
+};
+
+/**
+ * Occasionally allow at most ONE actively working agent to take a brief stretch/water stroll
+ * and return straight to their desk, keeping working teammates calm and desk-focused overall.
+ */
+export function planWorkingStretchStroll(opts: {
+  workingDesks: readonly Pick<Desk, "agentId" | "name">[];
+  workingStrollingCount: number;
+  occupiedKeys: ReadonlySet<string>;
+  seed: number;
+  isWalkable?: (x: number, y: number) => boolean;
+}): WorkingStretchPlan | null {
+  if (!opts.workingDesks.length || opts.workingStrollingCount >= 1) return null;
+  const nextSeed = opts.seed + 1;
+  const chosen = opts.workingDesks[nextSeed % opts.workingDesks.length];
+  // Try up to 4 seeds to land on a cozy refresh spot (coffee, pantry, or lounge)
+  let pickedSpot: NaturalActivitySpot | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const pick = pickNaturalActivity({
+      lunch: true,
+      seed: nextSeed + attempt,
+      occupiedKeys: new Set(opts.occupiedKeys),
+      isWalkable: opts.isWalkable,
+    });
+    if (pick && (pick.spot.kind === "coffee" || pick.spot.kind === "pantry" || pick.spot.kind === "lounge")) {
+      pickedSpot = pick.spot;
+      break;
+    }
+  }
+  if (!pickedSpot) return null;
+  return {
+    agentId: chosen.agentId,
+    spot: pickedSpot,
+    line: WORKING_STRETCH_LINES[nextSeed % WORKING_STRETCH_LINES.length],
+    nextSeed,
+  };
+}

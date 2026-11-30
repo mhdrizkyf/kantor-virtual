@@ -6,10 +6,13 @@ import { join, resolve } from "node:path";
 import vm from "node:vm";
 import {
   floorPropLabel,
+  harvestWeatherLabel,
   parseFloorTheme,
   parseHarvestLighting,
+  parseHarvestWeather,
   resolveHarvestPhase,
 } from "../lib/harvest-theme";
+import { planWorkingStretchStroll } from "../lib/office-engine";
 import { parseCodexAppServerRateLimits, readCodexQuota } from "../lib/codex-quota";
 
 test("all Stardew Valley 2x Retina PNG assets exist with exact expected dimensions", () => {
@@ -60,6 +63,10 @@ test("resolveHarvestPhase maps office timezone, open/closed switch, and manual o
   assert.equal(resolveHarvestPhase("sunset", "Asia/Jakarta", false, new Date("2026-11-24T05:00:00Z")), "sunset");
   assert.equal(floorPropLabel("harvest", "board").title, "Help Wanted Board");
   assert.equal(floorPropLabel("harvest", "coffee").title, "Coffee Machine Bar");
+  assert.equal(parseHarvestWeather("rain"), "rain");
+  assert.equal(parseHarvestWeather("invalid"), "clear");
+  assert.equal(harvestWeatherLabel("clear"), "Cerah");
+  assert.equal(harvestWeatherLabel("rain"), "Hujan Rintik");
 });
 
 test("public/office-harvest.js installs cleanly, switches phases live, and uninstalls reversibly", () => {
@@ -130,7 +137,12 @@ test("public/office-harvest.js installs cleanly, switches phases live, and unins
 
   scene.harvestTheme.setPhase("night");
   assert.equal(scene.harvestTheme.getPhase(), "night");
-  assert.ok(draws >= 2);
+  assert.equal(scene.harvestTheme.getWeather(), "clear");
+  scene.harvestTheme.setWeather("rain");
+  assert.equal(scene.harvestTheme.getWeather(), "rain");
+  scene.agents.push({ id: "agent-1", desk: 0, state: "seat", busy: true, hidden: false, fx: 224, fy: 120 });
+  assert.equal(scene.harvestTheme.celebrate("agent-1"), true);
+  assert.ok(draws >= 3);
 
   scene.harvestTheme.uninstall();
   assert.equal(scene.harvestTheme, null);
@@ -138,6 +150,35 @@ test("public/office-harvest.js installs cleanly, switches phases live, and unins
   assert.equal(scene.drawWindows, origWin);
   assert.equal(scene.drawCampusDesk, origDesk);
   assert.equal(scene.drawCampusChair, origChair);
+});
+
+test("planWorkingStretchStroll allows at most one calm working stretch break at a time", () => {
+  const desks = [
+    { agentId: "a1", name: "Raka" },
+    { agentId: "a2", name: "Mira" },
+  ];
+  const first = planWorkingStretchStroll({
+    workingDesks: desks,
+    workingStrollingCount: 0,
+    occupiedKeys: new Set(),
+    seed: 1,
+  });
+  assert.ok(first);
+  assert.ok(["coffee", "pantry", "lounge"].includes(first.spot.kind));
+  assert.ok(first.line.length > 0);
+
+  // Never send a second working agent while one is already stretching
+  const blocked = planWorkingStretchStroll({
+    workingDesks: desks,
+    workingStrollingCount: 1,
+    occupiedKeys: new Set(),
+    seed: first.nextSeed,
+  });
+  assert.equal(blocked, null);
+  assert.equal(
+    planWorkingStretchStroll({ workingDesks: [], workingStrollingCount: 0, occupiedKeys: new Set(), seed: 1 }),
+    null
+  );
 });
 
 test("readCodexQuota syncs real remaining 5h & weekly percentages and resets expired windows", () => {

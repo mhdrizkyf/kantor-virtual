@@ -28,7 +28,7 @@ import {
 import { DEFAULT_SCHEDULE, type OfficeSchedule } from "@/lib/office-schedule";
 import { readActiveChatId, writeActiveChatId } from "@/lib/chat-continuity";
 import { emitChatSent } from "@/lib/chat-reply-alerts";
-import { harvestPhaseLabel } from "@/lib/harvest-theme";
+import { harvestPhaseLabel, harvestWeatherLabel } from "@/lib/harvest-theme";
 
 const TaskPanel = dynamic(() => import("./task-panel"), { ssr: false });
 const ChatPanel = dynamic(() => import("./chat-panel"), { ssr: false });
@@ -432,6 +432,8 @@ export default function OfficeView({ office, buildings, attention, people, seen,
   const {
     harvestLighting,
     setHarvestLighting,
+    harvestWeather,
+    setHarvestWeather,
     harvestPhase,
     handoverStyle,
     setHandoverStyle,
@@ -764,6 +766,9 @@ export default function OfficeView({ office, buildings, attention, people, seen,
     const j = await r.json();
     if (!r.ok || j.error) throw new Error(j.error || "Could not approve task.");
     const agent = uniqueDesks.find(d => d.name === t.assignee);
+    if (agent) {
+      window.dispatchEvent(new CustomEvent("kantor:celebrate", { detail: { agentId: agent.agentId, kind: "heart" } }));
+    }
     if (agent && ownerActorId) {
       window.dispatchEvent(new CustomEvent("kantor:dialog", {
         detail: { fromId: ownerActorId, toId: agent.agentId, fromName: ownerName ?? "You", toName: agent.name, title: t.title, kind: "approve" },
@@ -1056,6 +1061,25 @@ export default function OfficeView({ office, buildings, attention, people, seen,
                 ))}
               </div>
             </div>
+            <div className="office-controls-theme">
+              <div className="world-light-head">
+                <span className="hlabel">Cuaca</span>
+                <small className="clock">{harvestWeatherLabel(harvestWeather)}</small>
+              </div>
+              <div className="world-light-seg" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }} role="group" aria-label="Cuaca kantor">
+                {(["clear", "rain"] as const).map(w => (
+                  <button
+                    key={w}
+                    type="button"
+                    className="theme-seg-btn"
+                    aria-pressed={harvestWeather === w}
+                    onClick={() => setHarvestWeather(w)}
+                  >
+                    {w === "clear" ? "☀️ Cerah" : "🌧️ Hujan Rintik"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="runtime-strip" aria-label="Codex credit status">
               {office.codexQuota ? (() => {
                 const used5 = Math.max(0, Math.min(100, 100 - office.codexQuota.remaining5h));
@@ -1140,6 +1164,7 @@ export default function OfficeView({ office, buildings, attention, people, seen,
             reviewTasksByAgent={reviewTasksByAgent}
             floorTheme="harvest"
             harvestPhase={harvestPhase}
+            harvestWeather={harvestWeather}
             paused={Boolean(openTask || chatWith || openDesk || openHuman || orchDraft || newProject || hubTab)}
             onDesk={handleFloorDesk}
             onQuickChat={handleFloorQuickChat}

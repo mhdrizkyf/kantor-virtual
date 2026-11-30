@@ -1122,26 +1122,50 @@ function generateFarmhouseBackground(laneCanvas) {
   // 3) Dedicated Executive Boardroom Carpet & North Presentation Wall (x=39..45, y=3..12)!
   const brX = 39 * S + 22, brY = 4 * S + 18, brW = 5 * S + 20, brH = 7 * S - 6;
   c.rect(brX + 2, brY + 3, brW, brH, SHADOW_SOFT);
-  c.box(brX, brY, brW, brH, hex("#d4ddd5"), hex("#5e7865"), 2);
-  c.box(brX + 6, brY + 6, brW - 12, brH - 12, hex("#e7eee8"), hex("#9cb2a0"), 2);
+  // Refined executive slate-sage woven rug with warm brass double-border & subtle architectural corner accents
+  c.borderedRoundRect(brX, brY, brW, brH, 5, hex("#3e544d"), hex("#253631"), 2);
+  c.box(brX + 5, brY + 5, brW - 10, brH - 10, hex("#516b62"), hex("#c9a55b"), 1);
+  c.box(brX + 10, brY + 10, brW - 20, brH - 20, hex("#dce5de"), hex("#8aa194"), 1);
+  // Subtle woven horizontal herringbone texture inside executive boardroom rug
+  for (let ry = brY + 18; ry < brY + brH - 14; ry += 10) {
+    c.rect(brX + 16, ry, brW - 32, 1, hex("#c2cfc6", 150));
+    c.rect(brX + 22, ry + 4, brW - 44, 1, hex("#eef4ef", 130));
+  }
+  // Delicate brass corner motifs inside inner frame
+  for (const [cx, cy] of [
+    [brX + 13, brY + 13],
+    [brX + brW - 19, brY + 13],
+    [brX + 13, brY + brH - 19],
+    [brX + brW - 19, brY + brH - 19],
+  ]) {
+    c.box(cx, cy, 6, 6, hex("#c9a55b", 180), hex("#735a2a", 180), 1);
+  }
   // 75" Wall-Mounted Conference Presentation Screen & Floating Walnut AV Credenza on North Boardroom Wall (x=40.6..44.4, y=2..3)!
   const scrX = 40 * S + 24, scrW = 3 * S + 16;
   // Floating walnut AV credenza flush against North Wall (y=3)
   c.rect(scrX + 2, 3 * S + 5, scrW, 20, SHADOW_SOFT);
   c.box(scrX, 3 * S + 1, scrW, 20, hex("#6b442a"), INK, 2);
   c.rect(scrX + 3, 3 * S + 3, scrW - 6, 4, hex("#96633f"));
+  c.rect(scrX + 8, 3 * S + 16, 12, 2, hex("#d9b15f")); // brushed brass credenza pulls
+  c.rect(scrX + scrW - 20, 3 * S + 16, 12, 2, hex("#d9b15f"));
   c.box(scrX + Math.floor(scrW / 2) - 18, 3 * S + 9, 36, 6, hex("#232830"), INK, 1); // conference video-bar / speaker!
   c.rect(scrX + Math.floor(scrW / 2) - 2, 3 * S + 11, 4, 2, hex("#5be882"));
   // Huge Wall-Mounted 75" Presentation Display cleanly centered inside North Wall plaster (y=2, between windows x=40 & x=44!)
-  c.box(scrX + 8, 2 * S + 10, scrW - 16, 22, hex("#1d232b"), INK, 2);
-  c.rect(scrX + 11, 2 * S + 13, scrW - 22, 16, hex("#f4f8fc")); // bright crisp presentation slide
-  // Live sprint bar chart & roadmap diagram on boardroom display!
-  c.rect(scrX + 15, 2 * S + 16, 26, 3, hex("#32475c"));
-  c.rect(scrX + 15, 2 * S + 22, 10, 5, hex("#58a86b"));
-  c.rect(scrX + 27, 2 * S + 20, 10, 7, hex("#4a90d9"));
-  c.rect(scrX + 39, 2 * S + 18, 10, 9, hex("#e89a48"));
-  c.circle(scrX + scrW - 24, 2 * S + 21, 5, hex("#68a88b")); // KPI pie chart
-  c.rect(scrX + scrW - 24, 2 * S + 16, 5, 5, hex("#e8c058"));
+  c.box(scrX + 6, 2 * S + 9, scrW - 12, 24, hex("#1a2029"), INK, 2);
+  c.rect(scrX + 9, 2 * S + 12, scrW - 18, 18, hex("#1f2e3f")); // crisp dark-mode executive dashboard slide
+  c.rect(scrX + 9, 2 * S + 12, scrW - 18, 4, hex("#2c4159")); // top header bar
+  c.rect(scrX + 12, 2 * S + 13, 24, 2, hex("#e8f1fa"));
+  c.rect(scrX + scrW - 16, 2 * S + 13, 4, 2, hex("#5be882")); // live indicator dot
+  // Live sprint bar chart & trend sparkline on boardroom display!
+  c.rect(scrX + 14, 2 * S + 23, 8, 5, hex("#58c47a"));
+  c.rect(scrX + 24, 2 * S + 20, 8, 8, hex("#56a8f5"));
+  c.rect(scrX + 34, 2 * S + 18, 8, 10, hex("#f5b951"));
+  c.rect(scrX + 44, 2 * S + 21, 8, 7, hex("#e87b5a"));
+  c.line(scrX + 16, 2 * S + 22, scrX + 38, 2 * S + 17, 1.5, hex("#fff2b2")); // upward KPI trend line!
+  c.circle(scrX + scrW - 22, 2 * S + 23, 5, hex("#58c47a")); // KPI donut chart
+  c.rect(scrX + scrW - 22, 2 * S + 18, 5, 5, hex("#f5c451"));
+  c.circle(scrX + scrW - 22, 2 * S + 23, 2.2, hex("#1f2e3f"));
+  c.line(scrX + 11, 2 * S + 12, scrX + 18, 2 * S + 29, 1.5, hex("#ffffff", 28)); // soft screen glass sheen
   // South Boardroom Refreshment Sideboard flush against South divider wall (y=12, x=40..43)
   const sbX = 40 * S + 10, sbY = 12 * S + 6, sbW = 4 * S - 20, sbH = 22;
   c.rect(sbX + 2, sbY + 4, sbW, sbH, SHADOW_SOFT);
@@ -1165,8 +1189,12 @@ function generateFarmhouseBackground(laneCanvas) {
       c.box(kx + 58, 2 * S + 12, 48, 19, hex("#363d46"), INK, 2);
       c.rect(kx + 62, 2 * S + 15, 40, 4, hex("#697380"));
       c.rect(kx + 64, 2 * S + 27, 36, 2, hex("#ffebb8")); // warm under-hood LED bar!
-      // Floating light-oak wall shelf above sink & counter with ceramic mugs, canisters & trailing herb!
+      // Floating light-oak wall shelf above sink & counter with ceramic mugs, canisters, brass rail & trailing herb!
       c.box(kx + 124, 2 * S + 22, 118, 6, hex("#c29362"), INK, 1);
+      c.rect(kx + 132, 2 * S + 29, 90, 2, hex("#d4af62")); // brushed-brass under-shelf utensil rail
+      for (const hx of [140, 158, 178, 198]) {
+        c.rect(hx + kx, 2 * S + 29, 2, 5, hex("#6b4c32")); // hanging wooden spoons & herb hooks
+      }
       for (const [mx, col] of [[130, "#f5efe4"], [142, "#6a9d76"], [154, "#e59a5c"], [168, "#527c96"], [182, "#f5efe4"], [198, "#d47e52"], [210, "#f5efe4"]]) {
         c.box(kx + mx, 2 * S + 13, 8, 9, hex(col), INK, 1);
       }
@@ -1183,6 +1211,16 @@ function generateFarmhouseBackground(laneCanvas) {
       c.rect(kx + 27, ky + 20, 3, 20, hex("#5d6670")); // right brushed steel handle
       c.box(kx + 8, ky + 22, 8, 13, hex("#363e47"), hex("#8c96a0"), 1); // chilled water/ice dispenser
       c.rect(kx + 10, ky + 24, 4, 3, hex("#75d4f5")); // crisp LED readout
+      // Cozy studio fridge magnets & pinned grocery/snack sticky notes on right door!
+      c.box(kx + 32, ky + 18, 10, 10, hex("#fff0a8"), hex("#b59c45"), 1); // warm yellow sticky note
+      c.rect(kx + 34, ky + 22, 6, 1, hex("#7a6830"));
+      c.rect(kx + 34, ky + 25, 4, 1, hex("#7a6830"));
+      c.rect(kx + 36, ky + 17, 2, 2, hex("#d9534f")); // red pin magnet
+      c.box(kx + 33, ky + 32, 9, 8, hex("#d7f0e3"), hex("#5e8f75"), 1); // mint menu note
+      c.rect(kx + 35, ky + 35, 5, 1, hex("#436b56"));
+      c.rect(kx + 37, ky + 31, 2, 2, hex("#e89b48")); // amber magnet
+      c.rect(kx + 9, ky + 40, 3, 3, hex("#5aa3d6")); // sky magnet
+      c.rect(kx + 14, ky + 42, 3, 3, hex("#6db56e")); // leaf magnet
       // Compact matte-black recycling/compost bin tucked cleanly against West Wall just south of fridge!
       c.rect(kx + 4, ky + 72, 18, 22, SHADOW_SOFT);
       c.borderedRoundRect(kx + 2, ky + 70, 18, 22, 3, hex("#353c45"), INK, 1);
@@ -1245,8 +1283,22 @@ function generateFarmhouseBackground(laneCanvas) {
       c.circle(kx + 22, 10 * S + 12, 6, hex("#5ca856"));
       c.circle(kx + 18, 10 * S + 7, 5, hex("#78c26b"));
     } else if (p.k === "dining") {
-      // Modern Light-Oak Studio Cafe Dining Table & 4 Sculpted Sage Chairs (centered cleanly in Kitchen south half!)
+      // Modern Light-Oak Studio Cafe Dining Table & 4 Sculpted Sage Chairs on a warm woven Pantry Rug!
       const dx = px - 8, dy = py - 8, dw = pw - 4, dh = ph - 4;
+      // Warm woven oatmeal & terracotta pantry dining rug grounding the table & chairs
+      const drX = dx - 14, drY = dy - 16, drW = dw + 28, drH = dh + 30;
+      c.rect(drX + 2, drY + 3, drW, drH, SHADOW_SOFT);
+      c.borderedRoundRect(drX, drY, drW, drH, 5, hex("#d9cbb6", 228), hex("#8f7456", 225), 2);
+      c.box(drX + 5, drY + 5, drW - 10, drH - 10, hex("#ece3d3", 220), hex("#b89c78", 210), 1);
+      // Warm woven stripe bands & subtle tassels on left/right edges
+      c.rect(drX + 12, drY + 6, 4, drH - 12, hex("#c97e59", 140));
+      c.rect(drX + drW - 16, drY + 6, 4, drH - 12, hex("#c97e59", 140));
+      c.rect(drX + 19, drY + 6, 2, drH - 12, hex("#6e9478", 150));
+      c.rect(drX + drW - 21, drY + 6, 2, drH - 12, hex("#6e9478", 150));
+      for (let fy = drY + 8; fy < drY + drH - 6; fy += 8) {
+        c.rect(drX - 3, fy, 3, 2, hex("#efe7d6"));
+        c.rect(drX + drW, fy, 3, 2, hex("#efe7d6"));
+      }
       c.rect(dx + 6, dy + 12, dw - 12, dh - 8, SHADOW);
       // 4 Modern Scandinavian Dining Chairs (2 north, 2 south)
       for (const ox of [22, dw - 46]) {
@@ -1697,16 +1749,26 @@ function generateFarmhouseBackground(laneCanvas) {
       c.rect(sx + sw - 9, sy + 42, 2, 14, hex("#d9b15f"));
     } else if (p.k === "coffee") {
       // IMAGE 1: Boutique Specialty Espresso Bar & Café Corner (x=27..36, y=18..23 — mirrors Breakout Lounge across foyer!)
-      // 1) Warm Woven Sage-Oatmeal Café Area Rug with subtle woven dots aligned with Breakout Lounge rug!
+      // 1) Rich Woven Sage-Oatmeal Boutique Café Area Rug with terracotta/brass trim & fringed ends!
       const crX = 27 * S + 16, crY = 18 * S + 20, crW = 9 * S + 16, crH = 5 * S - 6; // 880..1184 x 596..750
       const cafeCx = crX + Math.floor(crW / 2); // exact horizontal center = 1032!
       c.rect(crX + 2, crY + 3, crW, crH, SHADOW_SOFT);
-      c.borderedRoundRect(crX, crY, crW, crH, 6, hex("#ced7cc", 220), hex("#657a68", 225), 2);
-      c.box(crX + 6, crY + 6, crW - 12, crH - 12, hex("#e3e9e0", 215), hex("#a1b5a2", 205), 1);
-      for (let wy = crY + 18; wy < crY + crH - 14; wy += 16) {
-        for (let wx = crX + 18; wx < crX + crW - 14; wx += 18) {
-          c.rect(wx, wy, 2, 2, hex("#b8c7b6", 140));
+      c.borderedRoundRect(crX, crY, crW, crH, 6, hex("#637c69", 232), hex("#394d3f", 235), 2);
+      c.box(crX + 5, crY + 5, crW - 10, crH - 10, hex("#d7dfd2", 228), hex("#d4a459", 220), 1);
+      c.box(crX + 10, crY + 10, crW - 20, crH - 20, hex("#e8ede2", 222), hex("#8ea690", 205), 1);
+      // Warm artisanal woven stripe bands & subtle lattice inside café rug
+      c.rect(crX + 12, crY + 20, crW - 24, 3, hex("#c97e59", 115));
+      c.rect(crX + 12, crY + crH - 23, crW - 24, 3, hex("#c97e59", 115));
+      for (let wy = crY + 32; wy < crY + crH - 28; wy += 14) {
+        c.rect(crX + 16, wy, crW - 32, 1, hex("#bccab8", 130));
+        for (let wx = crX + 22; wx < crX + crW - 18; wx += 20) {
+          c.rect(wx, wy - 2, 2, 5, hex("#a8baa4", 125));
         }
+      }
+      // Cream cotton rug fringe along left & right café rug borders
+      for (let fy = crY + 10; fy < crY + crH - 8; fy += 8) {
+        c.rect(crX - 3, fy, 3, 2, hex("#f2ead8"));
+        c.rect(crX + crW, fy, 3, 2, hex("#f2ead8"));
       }
 
       // 2) Hero Specialty Coffee Machine Bar Counter centered on cafeCx (160x46px) with fluted walnut & Carrara marble!
@@ -1743,14 +1805,18 @@ function generateFarmhouseBackground(laneCanvas) {
       c.circle(ex + 55, by + 2, 5.5, hex("#59351c"));
       c.circle(ex + 55, by + 2, 3, hex("#85522d"));
 
-      // Syrups + Glass Pastry Dome (Croissants!) + Ceramic Cup Stack
-      c.box(ex + 68, by + 4, 5, 8, hex("#b86b35"), INK, 1);
-      c.box(ex + 75, by + 4, 5, 8, hex("#5f9473"), INK, 1);
-      c.circle(ex + 97, by + 14, 9.5, hex("#dcebf0"));
-      c.ring(ex + 97, by + 14, 9.5, 8, hex("#7d949e"));
-      c.circle(ex + 95, by + 14, 3.5, hex("#d9944a"));
-      c.circle(ex + 100, by + 16, 3, hex("#c97e38"));
-      for (const [mx, my, col] of [[113, 5, "#f7f4ec"], [123, 5, "#6c9e79"], [113, 14, "#e08d55"], [123, 14, "#f7f4ec"]]) {
+      // Syrups + Brass Gooseneck Pour-Over Kettle + Glass Pastry Dome (Croissants!) + Ceramic Cup Stack
+      c.box(ex + 66, by + 4, 5, 8, hex("#b86b35"), INK, 1);
+      c.box(ex + 73, by + 4, 5, 8, hex("#5f9473"), INK, 1);
+      // Brushed-brass pour-over kettle & V60 glass dripper accent
+      c.circle(ex + 83, by + 16, 4.5, hex("#d9a94e"));
+      c.ring(ex + 83, by + 16, 4.5, 3.5, INK);
+      c.rect(ex + 86, by + 13, 4, 2, hex("#f0cb78")); // gooseneck spout
+      c.circle(ex + 99, by + 14, 9.5, hex("#dcebf0"));
+      c.ring(ex + 99, by + 14, 9.5, 8, hex("#7d949e"));
+      c.circle(ex + 97, by + 14, 3.5, hex("#d9944a"));
+      c.circle(ex + 102, by + 16, 3, hex("#c97e38"));
+      for (const [mx, my, col] of [[114, 5, "#f7f4ec"], [124, 5, "#6c9e79"], [114, 14, "#e08d55"], [124, 14, "#f7f4ec"]]) {
         c.box(ex + mx, by + my, 7, 7, hex(col), INK, 1);
       }
 

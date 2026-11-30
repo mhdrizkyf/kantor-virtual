@@ -10,10 +10,13 @@ import {
 import { getOfficeClockStatus, type OfficeClockStatus, type WorkCalendar } from "@/lib/office-time";
 import {
   HARVEST_LIGHTING_STORAGE_KEY,
+  HARVEST_WEATHER_STORAGE_KEY,
   parseHarvestLighting,
+  parseHarvestWeather,
   resolveHarvestPhase,
   type HarvestLightingMode,
   type HarvestPhase,
+  type HarvestWeatherMode,
 } from "@/lib/harvest-theme";
 
 export function useOfficePreferences(opts: {
@@ -22,6 +25,7 @@ export function useOfficePreferences(opts: {
   workCalendar?: WorkCalendar;
 }) {
   const [harvestLighting, setHarvestLightingState] = useState<HarvestLightingMode>("auto");
+  const [harvestWeather, setHarvestWeatherState] = useState<HarvestWeatherMode>("clear");
   const [harvestPhase, setHarvestPhase] = useState<HarvestPhase>("day");
   const [handoverStyle, setHandoverStyleState] = useState<HandoverStyle>("auto");
   const [reviewStyle, setReviewStyleState] = useState<ReviewStyle>("auto");
@@ -32,6 +36,7 @@ export function useOfficePreferences(opts: {
   useEffect(() => {
     try {
       setHarvestLightingState(parseHarvestLighting(localStorage.getItem(HARVEST_LIGHTING_STORAGE_KEY)));
+      setHarvestWeatherState(parseHarvestWeather(localStorage.getItem(HARVEST_WEATHER_STORAGE_KEY)));
       const hs = localStorage.getItem(HANDOVER_STYLE_KEY);
       if (hs === "auto" || hs === "walk" || hs === "bubble") setHandoverStyleState(hs);
       const rs = localStorage.getItem(REVIEW_STYLE_KEY);
@@ -44,6 +49,11 @@ export function useOfficePreferences(opts: {
   const setHarvestLighting = useCallback((next: HarvestLightingMode) => {
     setHarvestLightingState(next);
     try { localStorage.setItem(HARVEST_LIGHTING_STORAGE_KEY, next); } catch { /* ignore */ }
+  }, []);
+
+  const setHarvestWeather = useCallback((next: HarvestWeatherMode) => {
+    setHarvestWeatherState(next);
+    try { localStorage.setItem(HARVEST_WEATHER_STORAGE_KEY, next); } catch { /* ignore */ }
   }, []);
 
   const setHandoverStyle = useCallback((next: HandoverStyle) => {
@@ -78,6 +88,8 @@ export function useOfficePreferences(opts: {
   return {
     harvestLighting,
     setHarvestLighting,
+    harvestWeather,
+    setHarvestWeather,
     harvestPhase,
     handoverStyle,
     setHandoverStyle,

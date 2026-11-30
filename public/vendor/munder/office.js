@@ -325,7 +325,8 @@
       if (a.hidden) return;
       if (a.state === 'seat') {
         a.typing += dt; a.timer -= dt;
-        if (a.timer <= 0) { if (a.busy && self.rnd() < .55 && self.errand(a)) { a.timer = 0; } else a.timer = 3 + self.rnd() * 7; }
+        // Keep busy/working agents calmly focused at their desks (rare stretch strolls are scheduled gently by the office director).
+        if (a.timer <= 0) { a.timer = 8 + self.rnd() * 10; }
       } else if (a.state === 'walk') {
         if (!a.path || !a.path.length) { self.arrive(a); return; }
         var n = a.path[0], tx = n[0] * T + 8, ty = n[1] * T + 14, sp = 34 * dt;
@@ -377,7 +378,7 @@
     }
     var fr = a.face === 'up' ? a.spr.back : a.spr.front, ph = a.state === 'walk' ? (Math.floor(a.phase) % 4 === 1 ? 1 : Math.floor(a.phase) % 4 === 3 ? 2 : 0) : 0;
     var img = fr[ph], x = Math.round(a.fx - 9), y = Math.round(a.fy - 31);
-    if (a.state === 'seat' && a.busy) { var tb = Math.sin(a.typing * 9) > .6 ? 1 : 0; y += tb; }
+    // Steady focused posture while seated & working (avoid frantic vertical bouncing)
     if (crop) g.drawImage(img, 0, 0, 18, crop, x, y, 18, crop); else g.drawImage(img, x, y);
   };
   Scene.prototype.draw = function () {
