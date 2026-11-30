@@ -81,6 +81,8 @@ export function describeDropTarget(draggedName: string, zone: DropZone): string 
       return `Call Standup Huddle with ${draggedName}`;
     case "coffee":
       return `Send ${draggedName} for a coffee break`;
+    case "lounge":
+      return `Ajak ${draggedName} rehat di Breakout Lounge`;
     case "board":
       return "Open Task Board";
     case "hub":

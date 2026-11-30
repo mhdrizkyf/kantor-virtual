@@ -32,13 +32,16 @@ import {
   computeReviewAssignments,
   computeSpeechBubblePlacement,
   describeDropTarget,
+  detectWashroomOccupants,
   getBreakCoffeeSpots,
+  getLoungeChillSpots,
   isActorAbsentFromDesk,
   planLunchErrands,
   planWorkdayLifeStep,
   resolveHumanFaces,
   seatPointFor,
   walkableAdjacentTiles,
+  WASHROOM_BOUNDS,
 } from '@/lib/office-engine';
 import type { Handover } from './handover';
 import { floorPropLabel, type FloorTheme, type HarvestPhase } from '@/lib/harvest-theme';
@@ -56,7 +59,7 @@ function load() {
     const art = new Image(); art.src = '/art/office-reference.png'; await art.decode();
     (window as unknown as { MDOffice: Vendor }).MDOffice.campusArt = art;
     // Optional Phase 03 Retina workstation & Stardew Valley scene adapters.
-    for (const extra of ['/retina-workstation.js?v=2', '/office-harvest.js?v=17']) {
+    for (const extra of ['/retina-workstation.js?v=2', '/office-harvest.js?v=18']) {
       await new Promise<void>(resolve => {
         const script = document.createElement('script');
         script.src = extra;
@@ -96,6 +99,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
   previewReviewId = null,
   huddleIds = [],
   coffeeTick = 0,
+  loungeTick = 0,
   reviewTasksByAgent = {},
   floorTheme = 'harvest',
   harvestPhase = 'day',
@@ -123,6 +127,7 @@ const ReferenceOffice = memo(function ReferenceOffice({
   previewReviewId?: string | null;
   huddleIds?: string[];
   coffeeTick?: number;
+  loungeTick?: number;
   reviewTasksByAgent?: Record<string, ReviewTaskInfo>;
   floorTheme?: FloorTheme;
   harvestPhase?: HarvestPhase;
@@ -731,6 +736,74 @@ const ReferenceOffice = memo(function ReferenceOffice({
     setAck(sent > 0 ? `Break time · ${sent} agent${sent > 1 ? 's' : ''} heading to kitchen & coffee bar` : 'Everyone is busy at their desks right now');
   }, [coffeeTick]);
 
+  // Breakout Lounge click: send up to 3 free agents to chill on the sofas/pouf & check Studio Insights
+  const prevLounge = useRef(loungeTick);
+  useEffect(() => {
+    if (loungeTick === prevLounge.current) return;
+    prevLounge.current = loungeTick;
+    const s = scene.current;
+    if (!s) return;
+    const spots = getLoungeChillSpots();
+    let sent = 0;
+    for (const d of shownRef.current) {
+      if (sent >= 3) break;
+      const a = s.get(d.agentId);
+      if (!a || a.busy || a.reviewHold || a.huddleHold || a.state !== 'seat') continue;
+      const spot = spots[sent % spots.length];
+      const path = s.path(a.x, a.y, spot.x, spot.y);
+      if (path && path.length) {
+        a.hidden = false;
+        a.state = 'walk';
+        a.path = path;
+        a.then = 'errand';
+        a.target = { x: spot.x, y: spot.y, face: spot.face, kind: 'coffee' };
+        showTransient({ actorId: d.agentId, tone: 'approved', badge: 'Lounge', text: spot.label }, 3600, 'sun');
+        sent++;
+      }
+    }
+    setAck(sent > 0 ? `Breakout Lounge · ${sent} agent rehat di sofa` : 'Semua agent sedang sibuk di meja mereka');
+  }, [loungeTick]);
+
+  // Drag-and-drop an agent directly onto the Breakout Lounge
+  useEffect(() => {
+    const onLoungeVisit = (event: Event) => {
+      const agentId = (event as CustomEvent<{ agentId?: string }>).detail?.agentId;
+      const s = scene.current;
+      if (!agentId || !s) return;
+      const a = s.get(agentId);
+      if (!a) return;
+      const spots = getLoungeChillSpots();
+      for (const spot of spots) {
+        const path = s.path(a.x, a.y, spot.x, spot.y);
+        if (path && path.length) {
+          a.hidden = false;
+          a.state = 'walk';
+          a.path = path;
+          a.then = 'errand';
+          a.target = { x: spot.x, y: spot.y, face: spot.face, kind: 'coffee' };
+          showTransient({ actorId: agentId, tone: 'approved', badge: 'Lounge', text: spot.label }, 3600, 'sun');
+          break;
+        }
+      }
+    };
+    window.addEventListener('kantor:lounge-visit', onLoungeVisit);
+    return () => window.removeEventListener('kantor:lounge-visit', onLoungeVisit);
+  }, []);
+
+  // Automatic Washroom privacy curtain: blurs & mosaics the restroom whenever any human or agent enters
+  const [washroomOccupied, setWashroomOccupied] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const s = scene.current;
+      if (!s || !Array.isArray(s.agents)) return;
+      const { occupied } = detectWashroomOccupants(s.agents);
+      setWashroomOccupied(prev => (prev === occupied ? prev : occupied));
+    };
+    check();
+    const timer = setInterval(check, 220);
+    return () => clearInterval(timer);
+  }, [sceneReady]);
+
   // Pointer drag & drop across the canvas stage
   const toWorld = (clientX: number, clientY: number) => {
     const cv = canvas.current, s = scene.current;
@@ -1326,6 +1399,28 @@ const ReferenceOffice = memo(function ReferenceOffice({
           }}
         />
         {ack && <div className="scene-ack" role="status">{ack}</div>}
+
+        {/* Automatic Washroom frosted-mosaic privacy curtain whenever someone is inside */}
+        <div
+          className={`washroom-privacy-curtain${washroomOccupied ? ' is-occupied' : ''}`}
+          style={tileRectBounds(WASHROOM_BOUNDS)}
+          role={washroomOccupied ? 'status' : undefined}
+          aria-live="polite"
+          aria-hidden={!washroomOccupied}
+        >
+          <span className="washroom-occupied-badge">
+            <i className="washroom-occupied-dot" aria-hidden="true" />
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <rect x="2.4" y="5.4" width="7.2" height="5.2" rx="1.4" stroke="currentColor" strokeWidth="1.35" />
+              <path d="M4 5.4V3.9a2 2 0 1 1 4 0v1.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+            </svg>
+            <span className="washroom-occupied-copy">
+              <b>Occupied</b>
+              <small>Sedang dipakai</small>
+            </span>
+          </span>
+        </div>
+
         {letter && shown.some(d => d.agentId === letter) && (
           <div
             className="delivery-letter"

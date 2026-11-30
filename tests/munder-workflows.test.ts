@@ -36,10 +36,10 @@ test("bubbleKindForState maps live Multica states to native Munder pixel bubbles
   assert.equal(bubbleKindForState("ready"), null);
 });
 
-test("interactiveFloorProps exposes board, hub, server, coffee, and meeting zones inside floor bounds", () => {
+test("interactiveFloorProps exposes board, hub, lounge, server, coffee, and meeting zones inside floor bounds", () => {
   const props = interactiveFloorProps();
   const kinds = props.map(p => p.kind);
-  assert.deepEqual(kinds.sort(), ["board", "coffee", "hub", "meeting", "server"]);
+  assert.deepEqual(kinds.sort(), ["board", "coffee", "hub", "lounge", "meeting", "server"]);
   for (const p of props) {
     assert.ok(p.x >= 0 && p.x + p.w <= OFFICE_PLAN.cols);
     assert.ok(p.y >= 0 && p.y + p.h <= OFFICE_PLAN.rows);

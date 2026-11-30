@@ -1410,81 +1410,125 @@ function generateFarmhouseBackground(laneCanvas) {
       c.circle(tx + 10, ty + 43, 3.5, hex("#ffffff")); // espresso cup
       c.circle(tx + 10, ty + 43, 1.8, hex("#4a2915"));
     } else if (p.k === "lounge") {
-      // IMAGE 5: Harmonious Cozy Studio Breakout Lounge (x=11..20, y=18..23 -> 352..672 x 576..768)
-      // Every seating piece sits cleanly INSIDE the woven terracotta lounge rug, hearth flush on West wall, zero overhang!
-      // 1) Refined Woven Terracotta & Warm-Cream Studio Lounge Rug anchoring the conversation circle
+      // Upgraded Cozy Studio Breakout Lounge & Insights Corner (x=11..20, y=18..23 -> 352..672 x 576..768)
+      // 1) Rich Woven Terracotta & Cream Studio Lounge Rug with subtle geometric inner frame & medallion dots
       paintStardewCarpet(c, px + 60, py + 24, 232, 152);
-      // 2) Brick Hearth Fireplace flush against West Wall (x=11, y=19.2..21.8 — zero overlap with rug!)
+      const rgX = px + 60, rgY = py + 24, rgW = 232, rgH = 152;
+      // Subtle geometric woven inner border & soft diamond pattern so rug feels handcrafted, never flat
+      c.box(rgX + 14, rgY + 14, rgW - 28, rgH - 28, hex("#b34a4e", 90), hex("#e5b567", 150), 1);
+      for (let gx = rgX + 26; gx <= rgX + rgW - 26; gx += 24) {
+        for (let gy = rgY + 26; gy <= rgY + rgH - 26; gy += 24) {
+          c.rect(gx, gy, 3, 3, hex("#e9c37a", 110));
+          c.rect(gx + 12, gy + 12, 2, 2, hex("#8f3439", 115));
+        }
+      }
+
+      // 2) Brick Hearth Fireplace flush against West Wall + warm ambient firelight glow
+      c.ellipse(px + 34, py + 94, 26, 20, hex("#ff9e3d", 42));
       paintStardewHearth(c, px + 4, py + 38, 46, 82);
-      // Stacked birch firewood basket tucked neatly below hearth + SW corner lush Monstera & brass floor lamp
+      // Stacked birch firewood basket tucked neatly below hearth + brass floor lamp
       c.borderedRoundRect(px + 10, py + 126, 32, 18, 4, hex("#8f5d34"), INK, 1);
       for (const lx of [15, 22, 29, 35]) {
         c.circle(px + lx, py + 135, 3.5, hex("#d4b48c"));
         c.circle(px + lx, py + 135, 1.5, hex("#8c6239"));
       }
-      // Warm brass floor lamp tucked cleanly beside the SW corner plant (x=11, y=23 prop)
-      c.circle(px + 42, py + 170, 6, hex("#d4aa52")); // warm brass floor lamp shade
-      c.circle(px + 42, py + 170, 3.5, hex("#fff1bd"));
+      // Warm brass floor lamp with subtle warm halo beside SW plant
+      c.circle(px + 42, py + 170, 10, hex("#ffe394", 65));
+      c.circle(px + 42, py + 170, 6, hex("#d4aa52"));
+      c.circle(px + 42, py + 170, 3.5, hex("#fff5cc"));
 
-      // 3) North Media Console & Smart TV centered over conversation pit (facing SOUTH toward sofa!)
+      // 3) North Media Console & Studio Insights Smart TV (facing SOUTH toward sofa!)
       const tvX = px + 114, tvY = py + 12, tvW = 118, tvH = 24;
       c.rect(tvX + 4, tvY + 14, tvW, 20, SHADOW);
-      // Sleek mid-century walnut media console
+      // Sleek mid-century walnut media console with slatted speaker doors
       c.borderedRoundRect(tvX, tvY + 10, tvW, 22, 3, hex("#6e4428"), INK, 2);
-      c.rect(tvX + 4, tvY + 12, tvW - 8, 5, hex("#96613c"));
+      c.rect(tvX + 4, tvY + 12, tvW - 8, 5, hex("#9c673f"));
       c.box(tvX + 6, tvY + 20, 30, 8, hex("#54331d"), hex("#382011"), 1);
       c.box(tvX + tvW - 36, tvY + 20, 30, 8, hex("#54331d"), hex("#382011"), 1);
       c.box(tvX + 42, tvY + 19, 34, 6, hex("#252a32"), INK, 1); // matte-black soundbar
       c.rect(tvX + 57, tvY + 21, 4, 2, hex("#68e38a"));
-      // Wide Flat-Screen Smart TV facing SOUTH into lounge
-      c.borderedRoundRect(tvX + 12, tvY - 12, tvW - 24, 25, 3, hex("#1c222b"), INK, 2);
-      c.rect(tvX + 16, tvY - 8, tvW - 32, 17, hex("#4aa4d8"));
-      c.rect(tvX + 16, tvY + 2, tvW - 32, 7, hex("#54ad4e"));
-      c.circle(tvX + 30, tvY - 3, 3, hex("#ffe675"));
-      c.rect(tvX + 58, tvY - 3, 14, 8, hex("#c9543e"));
-      c.rect(tvX + 61, tvY - 1, 4, 3, hex("#ffe99c"));
-      c.line(tvX + 20, tvY - 7, tvX + 30, tvY + 7, 2, hex("#ffffff", 90));
+      // Wide Flat-Screen Smart TV showing Live Studio Insights Dashboard (bar charts + sprint pulse!)
+      c.borderedRoundRect(tvX + 10, tvY - 13, tvW - 20, 26, 3, hex("#1a2028"), INK, 2);
+      c.rect(tvX + 14, tvY - 9, tvW - 28, 18, hex("#162333")); // sleek dark studio dashboard UI
+      // Header bar + live green status pill
+      c.rect(tvX + 17, tvY - 7, 22, 2, hex("#e8edf5"));
+      c.rect(tvX + tvW - 26, tvY - 7, 8, 2, hex("#52e682"));
+      // Mini KPI bar chart on left side of TV
+      c.rect(tvX + 18, tvY + 1, 5, 6, hex("#56c4e8"));
+      c.rect(tvX + 25, tvY - 2, 5, 9, hex("#52e682"));
+      c.rect(tvX + 32, tvY - 4, 5, 11, hex("#f5c451"));
+      c.rect(tvX + 39, tvY - 1, 5, 8, hex("#e87b5a"));
+      // Sprint velocity cards on right side of TV
+      c.box(tvX + 50, tvY - 4, 24, 11, hex("#223247"), hex("#364e6b"), 1);
+      c.rect(tvX + 53, tvY - 1, 14, 2, hex("#52e682"));
+      c.rect(tvX + 53, tvY + 3, 18, 2, hex("#7aa2cc"));
+      c.box(tvX + 78, tvY - 4, 22, 11, hex("#223247"), hex("#364e6b"), 1);
+      c.circle(tvX + 89, tvY + 1, 3.5, hex("#f5c451"));
+      c.circle(tvX + 89, tvY + 1, 1.8, hex("#223247"));
+      // Subtle screen glass sheen
+      c.line(tvX + 18, tvY - 8, tvX + 26, tvY + 7, 2, hex("#ffffff", 35));
       c.rect(tvX + Math.floor(tvW / 2) - 5, tvY + 11, 10, 5, hex("#2e343d"));
-      // Flanking accent plant (left of TV) & mini walnut vinyl/magazine side table (right of TV)
-      c.circle(tvX - 20, tvY + 22, 8, hex("#d98055")); // terracotta pot
-      c.circle(tvX - 20, tvY + 17, 6, hex("#54a852"));
-      c.circle(tvX - 24, tvY + 21, 4, hex("#3e873e"));
-      c.borderedRoundRect(tvX + tvW + 10, tvY + 12, 22, 20, 3, hex("#8f5932"), INK, 1); // vinyl/book side stand
-      c.rect(tvX + tvW + 14, tvY + 15, 14, 10, hex("#f4efe4"));
-      c.rect(tvX + tvW + 16, tvY + 17, 10, 2, hex("#c95b42"));
+
+      // Left of TV: lush terracotta potted Fiddle-Leaf / Monstera accent plant
+      c.circle(tvX - 20, tvY + 23, 8, hex("#c96d45"));
+      c.ring(tvX - 20, tvY + 23, 8, 6.5, INK);
+      c.circle(tvX - 20, tvY + 17, 6.5, hex("#438f48"));
+      c.circle(tvX - 24, tvY + 20, 4.5, hex("#63b35e"));
+      c.circle(tvX - 16, tvY + 19, 4, hex("#52a152"));
+
+      // Right of TV: Cozy Walnut Vinyl Turntable Stand (spinning record + amber label + tonearm!)
+      const vnX = tvX + tvW + 8, vnY = tvY + 8;
+      c.borderedRoundRect(vnX, vnY, 26, 24, 3, hex("#7d4d2c"), INK, 1);
+      c.rect(vnX + 2, vnY + 2, 22, 20, hex("#9e683e"));
+      c.circle(vnX + 12, vnY + 12, 8, hex("#1d2128")); // black vinyl record
+      c.circle(vnX + 12, vnY + 12, 3, hex("#e39b42")); // warm amber center label
+      c.rect(vnX + 12, vnY + 12, 1, 1, hex("#1d2128"));
+      c.line(vnX + 21, vnY + 5, vnX + 17, vnY + 14, 1.5, hex("#d9dee6")); // chrome tonearm
 
       // 4) Balanced Conversation Grouping — ALL tucked cleanly INSIDE the lounge rug!
-      // Natural Oak Rounded Coffee Table centered between TV, South Sofa, West Pouf & East Loveseat
-      const ctX = px + 122, ctY = py + 72, ctW = 102, ctH = 36;
+      // Handcrafted Oak Coffee Table with ceramic teapot, mugs, open sketchbook & wireless gamepad
+      const ctX = px + 120, ctY = py + 70, ctW = 106, ctH = 38;
       c.rect(ctX + 2, ctY + 6, ctW, ctH, SHADOW);
       c.borderedRoundRect(ctX, ctY, ctW, ctH, 6, hex("#96613a"), INK, 2);
-      c.rect(ctX + 4, ctY + 3, ctW - 8, 4, hex("#bd8152"));
-      // Coffee mugs on coasters, open studio art book & game controller
-      c.circle(ctX + 18, ctY + 18, 5, hex("#f7f2e8"));
-      c.circle(ctX + 18, ctY + 18, 3, hex("#5c351c"));
-      c.box(ctX + 34, ctY + 10, 22, 16, hex("#faf4e6"), hex("#6b4c32"), 1); // open studio art book
-      c.rect(ctX + 44, ctY + 11, 2, 14, hex("#c9bca6"));
-      c.rect(ctX + 37, ctY + 14, 5, 6, hex("#68a383"));
-      c.borderedRoundRect(ctX + 64, ctY + 12, 20, 12, 3, hex("#2c323b"), INK, 1); // game controller
-      c.rect(ctX + 68, ctY + 16, 3, 3, hex("#68d67a"));
-      c.rect(ctX + 76, ctY + 16, 3, 3, hex("#ff7070"));
-      c.circle(ctX + 91, ctY + 18, 4.5, hex("#f7f2e8")); // second mug
-      c.circle(ctX + 91, ctY + 18, 2.5, hex("#6b3f22"));
+      c.rect(ctX + 4, ctY + 3, ctW - 8, 4, hex("#c48858"));
+      c.rect(ctX + 5, ctY + 18, ctW - 10, 1, hex("#7d4e2d", 140));
+      // Warm ceramic teapot + 2 cozy mugs on cork coasters
+      c.circle(ctX + 17, ctY + 18, 6, hex("#e3a84f")); // ceramic teapot
+      c.ring(ctX + 17, ctY + 18, 6, 5, INK);
+      c.circle(ctX + 17, ctY + 18, 2.2, hex("#fff1cc"));
+      c.circle(ctX + 30, ctY + 24, 4, hex("#f7f2e8")); // cozy mug 1
+      c.circle(ctX + 30, ctY + 24, 2.2, hex("#5c351c"));
+      // Open studio sketchbook with color palette swatches
+      c.box(ctX + 40, ctY + 10, 24, 18, hex("#fbf7ee"), hex("#6b4c32"), 1);
+      c.rect(ctX + 51, ctY + 11, 2, 16, hex("#c9bca6"));
+      c.rect(ctX + 43, ctY + 14, 6, 6, hex("#5c9c78"));
+      c.rect(ctX + 55, ctY + 14, 6, 2, hex("#d46747"));
+      c.rect(ctX + 55, ctY + 19, 6, 2, hex("#8b97a6"));
+      // Wireless retro gamepad + mug 2
+      c.borderedRoundRect(ctX + 70, ctY + 13, 20, 12, 3, hex("#2b313a"), INK, 1);
+      c.rect(ctX + 74, ctY + 17, 3, 3, hex("#68d67a"));
+      c.rect(ctX + 82, ctY + 17, 3, 3, hex("#ff7070"));
+      c.circle(ctX + 96, ctY + 19, 4.2, hex("#f7f2e8"));
+      c.circle(ctX + 96, ctY + 19, 2.2, hex("#6b3f22"));
 
-      // Cozy Woven Round Pouf / Ottoman near Fireplace on West side of rug (balances East loveseat!)
-      c.circle(px + 86, py + 92, 13, SHADOW_SOFT);
-      c.circle(px + 84, py + 90, 12, hex("#d4a46a"));
-      c.ring(px + 84, py + 90, 12, 10, INK);
-      c.circle(px + 84, py + 90, 7, hex("#e8c390"));
+      // Cozy Knitted Round Studio Pouf / Ottoman near Fireplace on West side of rug (radial knit ribs!)
+      c.circle(px + 86, py + 92, 14, SHADOW_SOFT);
+      c.circle(px + 84, py + 90, 13, hex("#d4a166"));
+      c.ring(px + 84, py + 90, 13, 11, INK);
+      c.line(px + 74, py + 90, px + 94, py + 90, 1, hex("#a8753e"));
+      c.line(px + 84, py + 80, px + 84, py + 100, 1, hex("#a8753e"));
+      c.line(px + 77, py + 83, px + 91, py + 97, 1, hex("#b8844c"));
+      c.line(px + 91, py + 83, px + 77, py + 97, 1, hex("#b8844c"));
+      c.circle(px + 84, py + 90, 4.5, hex("#edd0a2"));
 
       // Plush 3-Seater Sage Sofa at SOUTH side facing NORTH toward TV + Cream & Terracotta Throw Pillows!
       paintStardewSofa(c, px + 106, py + 134, 134, 36, "north");
-      c.borderedRoundRect(px + 122, py + 140, 14, 12, 3, hex("#f2e7d3"), hex("#8c7352"), 1); // cream throw pillow
-      c.borderedRoundRect(px + 210, py + 140, 14, 12, 3, hex("#d46d4c"), hex("#78321d"), 1); // terracotta pillow
+      c.borderedRoundRect(px + 122, py + 140, 14, 12, 3, hex("#f2e7d3"), hex("#8c7352"), 1);
+      c.borderedRoundRect(px + 210, py + 140, 14, 12, 3, hex("#d46d4c"), hex("#78321d"), 1);
 
-      // Matching 2-Seater Sage Loveseat tucked INWARD on East side of rug (strictly inside rug right edge!)
+      // Matching 2-Seater Sage Loveseat tucked INWARD on East side of rug
       paintStardewSofa(c, px + 248, py + 52, 38, 72, "west");
-      c.borderedRoundRect(px + 258, py + 66, 12, 14, 3, hex("#f2e7d3"), hex("#8c7352"), 1); // cozy accent pillow
+      c.borderedRoundRect(px + 258, py + 66, 12, 14, 3, hex("#f2e7d3"), hex("#8c7352"), 1);
     } else if (p.k === "meeting") {
       // DEDICATED EXECUTIVE BOARDROOM CONFERENCE TABLE & 8 ERGONOMIC CHAIRS (x=41..43, y=6..9 -> 96x128px)!
       c.rect(px + 8, py + 8, pw - 12, ph - 10, SHADOW);

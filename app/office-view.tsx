@@ -406,6 +406,17 @@ export default function OfficeView({ office, buildings, attention, people, seen,
   const [standupOpen, setStandupOpen] = useState(false);
   const [standupFocusId, setStandupFocusId] = useState<string | null>(null);
   const [coffeeTick, setCoffeeTick] = useState(0);
+  const [loungeTick, setLoungeTick] = useState(0);
+  const [loungeOpen, setLoungeOpen] = useState(false);
+  const loungeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!loungeOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (loungeRef.current && !loungeRef.current.contains(e.target as Node)) setLoungeOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [loungeOpen]);
   const [feedOpen, setFeedOpen] = useState(false);
   const [hubTab, setHubTab] = useState<"chains" | "metrics" | "integrations" | null>(null);
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
@@ -567,11 +578,12 @@ export default function OfficeView({ office, buildings, attention, people, seen,
         else if (attentionOpen) setAttentionOpen(false);
         else if (controlsOpen) setControlsOpen(false);
         else if (feedOpen) setFeedOpen(false);
+        else if (loungeOpen) setLoungeOpen(false);
         else if (previewStep !== null) setPreviewStep(null);
       }
     };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
-  }, [openTask, hubTab, newProject, orchDraft, standupOpen, openDeskId, openHuman, attentionOpen, controlsOpen, feedOpen, previewStep, setPreviewStep]);
+  }, [openTask, hubTab, newProject, orchDraft, standupOpen, openDeskId, openHuman, attentionOpen, controlsOpen, feedOpen, loungeOpen, previewStep, setPreviewStep]);
 
   const a = attention;
   const human = useMemo(() => (person === "All" ? a.human : a.human.filter(t => t.assignee === person)), [a.human, person]);
@@ -694,6 +706,8 @@ export default function OfficeView({ office, buildings, attention, people, seen,
     } else if (prop === "coffee") {
       setCoffeeTick(n => n + 1);
       logEvent({ kind: "coffee", title: "Coffee bar break", detail: "Free agents walked over for a quick cup" });
+    } else if (prop === "lounge") {
+      setLoungeOpen(v => !v);
     } else if (prop === "meeting") {
       openStandup();
     }
@@ -720,6 +734,10 @@ export default function OfficeView({ office, buildings, attention, people, seen,
     } else if (zone.kind === "coffee") {
       logEvent({ kind: "coffee", title: `${dragged.name} took a coffee break`, detail: "Dropped at the coffee bar", agentId: dragged.agentId });
       setToast(`${dragged.name} headed to the coffee bar ☕`);
+    } else if (zone.kind === "lounge") {
+      window.dispatchEvent(new CustomEvent("kantor:lounge-visit", { detail: { agentId: dragged.agentId } }));
+      logEvent({ kind: "coffee", title: `${dragged.name} rehat di Breakout Lounge`, detail: "Diarahkan ke sofa lounge", agentId: dragged.agentId });
+      setToast(`${dragged.name} jalan ke Breakout Lounge 🛋️`);
     } else if (zone.kind === "board") {
       router.push(`/papan?ws=${encodeURIComponent(wsSlug)}`);
     } else if (zone.kind === "hub") {
@@ -1116,6 +1134,7 @@ export default function OfficeView({ office, buildings, attention, people, seen,
             previewReviewId={previewStep === 2 ? (uniqueDesks[0]?.agentId ?? null) : null}
             huddleIds={huddleIds}
             coffeeTick={coffeeTick}
+            loungeTick={loungeTick}
             reviewTasksByAgent={reviewTasksByAgent}
             floorTheme="harvest"
             harvestPhase={harvestPhase}
@@ -1172,6 +1191,75 @@ export default function OfficeView({ office, buildings, attention, people, seen,
               onOpenTask={t => openT(t)}
             />
           </div>
+
+          {loungeOpen && (
+            <div className="lounge-quick-card" ref={loungeRef} role="dialog" aria-label="Breakout Lounge quick actions">
+              <header className="lounge-quick-head">
+                <div>
+                  <b>Breakout Lounge</b>
+                  <small>
+                    {uniqueDesks.filter(d => d.state === "ready" || d.state === "home" || d.state === "break").length} agent luang · TV Insights aktif
+                  </small>
+                </div>
+                <button type="button" aria-label="Tutup menu Breakout Lounge" onClick={() => setLoungeOpen(false)}>×</button>
+              </header>
+              <div className="lounge-quick-grid">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoungeTick(n => n + 1);
+                    logEvent({ kind: "coffee", title: "Breakout Lounge recharge", detail: "Agent luang diajak rehat sejenak di sofa lounge" });
+                    setLoungeOpen(false);
+                  }}
+                >
+                  <Px name="coffee" />
+                  <span>
+                    <b>Ajak tim santai</b>
+                    <small>Kirim agent luang ke sofa</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoungeOpen(false);
+                    setOrchDraft({ goal: "" });
+                  }}
+                >
+                  <Px name="rocket" />
+                  <span>
+                    <b>Brainstorm ide</b>
+                    <small>Ubah ide santai jadi task</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoungeOpen(false);
+                    setHubTab("metrics");
+                  }}
+                >
+                  <Px name="sparkle" />
+                  <span>
+                    <b>Studio Insights</b>
+                    <small>Buka metrik &amp; performa tim</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoungeOpen(false);
+                    setHubTab("chains");
+                  }}
+                >
+                  <Px name="play" />
+                  <span>
+                    <b>Workflows &amp; Chains</b>
+                    <small>Cek playbook &amp; alur otomatis</small>
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {previewStep !== null && <div className="workflow-preview" role="status"><div><b>Workflow preview</b><button onClick={() => setPreviewStep(null)} aria-label="Stop preview">×</button></div><ol>{["Assigned", "Working", "Handed over", "Approved"].map((label, i) => <li key={label} className={i === previewStep ? "active" : i < previewStep ? "done" : ""}>{label}</li>)}</ol><small>Visual preview only. No tasks changed.</small></div>}
           {flowNotice && previewStep === null && !(chatWith || openTask || newProject || standupOpen || orchDraft || hubTab) && (

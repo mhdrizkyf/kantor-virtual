@@ -14,7 +14,7 @@ export type SpeechBubbleItem = {
   clickable?: boolean;
 };
 
-export type FloorPropKind = "board" | "hub" | "server" | "coffee" | "meeting";
+export type FloorPropKind = "board" | "hub" | "lounge" | "server" | "coffee" | "meeting";
 
 export type InteractiveProp = {
   kind: FloorPropKind;
@@ -31,6 +31,7 @@ export type DropZone =
   | { kind: "human"; name: string }
   | { kind: "meeting" }
   | { kind: "coffee" }
+  | { kind: "lounge" }
   | { kind: "board" }
   | { kind: "hub" }
   | { kind: "server" }
@@ -110,6 +111,7 @@ export function interactiveFloorProps(): InteractiveProp[] {
   const props = OFFICE_PLAN.props;
   const board = props.find(p => p.k === "board");
   const hub = props.find(p => p.k === "hub");
+  const lounge = props.find(p => p.k === "lounge");
   const server = props.find(p => p.k === "server");
   const coffee = props.find(p => p.k === "coffee");
   const out: InteractiveProp[] = [];
@@ -133,6 +135,17 @@ export function interactiveFloorProps(): InteractiveProp[] {
       h: hub.h,
       title: "Knowledge & Print Hub",
       hint: "Buka Knowledge, dokumen SOP & file studio",
+    });
+  }
+  if (lounge) {
+    out.push({
+      kind: "lounge",
+      x: lounge.x,
+      y: lounge.y,
+      w: lounge.w,
+      h: lounge.h,
+      title: "Breakout Lounge",
+      hint: "Ajak tim rehat, brainstorm ide, atau buka Studio Insights",
     });
   }
   if (server) {

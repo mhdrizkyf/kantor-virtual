@@ -71,6 +71,8 @@ export function floorPropLabel(_theme: FloorTheme, kind: FloorPropKind): { title
       return { title: "Help Wanted Board", hint: "Open Task Board & Pelican Town requests" };
     case "hub":
       return { title: "Knowledge & Print Hub", hint: "Buka Knowledge, dokumen SOP & arsip file studio" };
+    case "lounge":
+      return { title: "Breakout Lounge", hint: "Ajak tim rehat di sofa, brainstorm ide, atau cek Studio Insights" };
     case "server":
       return { title: "AI Compute Cabinet", hint: "Inspect Codex credit & office controls" };
     case "coffee":
