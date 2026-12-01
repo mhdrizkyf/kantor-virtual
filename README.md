@@ -4,13 +4,14 @@ A cozy, pixel-art virtual office and operational cockpit for your [Multica](http
 
 ## Highlights
 
-- **Living Stardew-Style Pixel Office:** Seamless 2× pixel-art studio (`public/office-harvest.js`, `public/art/stardew-v1/`, and `public/art/retina-v2.7/`) featuring a Founder/CEO Executive Suite, symmetrical desk pods (23 workstations), East Executive Boardroom, Espresso Coffee Bar, Breakout Lounge with TV, Kitchen, Restroom, Garage, interactive office pets, live wall clock, natural owner roaming, and 2-way agent check-ins.
+- **Living Stardew-Style Pixel Office:** Seamless 2× pixel-art studio (`public/office-harvest.js`, `public/art/stardew-v1/`, and `public/art/retina-v2.7/`) featuring a Founder/CEO Executive Suite, symmetrical desk pods (23 workstations), polished East Executive Boardroom, Espresso Coffee Bar, interactive Breakout Lounge, Pantry/Kitchen, automatic frosted-glass **Washroom Privacy Curtain**, **Knowledge & Print Hub**, interactive office pets, live wall clock, natural owner roaming, and 2-way agent check-ins.
+- **Dynamic Lighting, Weather & Desk Feedback:** Time-of-day **Pelican Sky** (`Auto / Dawn / Day / Sunset / Night`) with diagonal **window sunbeams**, an optional **Cozy Rain (`Hujan Rintik`)** weather mode with exterior rain streaks & pond ripples, **dynamic laptop screen glow** for active workers, **celebration sparkle bursts** on task approvals, personalized desk props, and calm desk-focused `working` motion with occasional stretch strolls.
 - **24 Customizable Character Presets:** Pick from 24 illustrated pixel avatars with picker filters for **both AI agents and human teammates**—synced consistently across the office floor, Task Board, task pop-ups, mentions, and sidebar roster.
 - **Klipi Quick Capture (`⌥⇧K` / `⌥⇧S`):** Expressive floating paperclip-note mascot (`Klipi`) at the bottom-right dock for screenshots, microphone meeting/voice recordings (preserved in a compact live dock pill when minimized), quick notes, and drag-and-drop file capture into an agent chat.
+- **Global Chat Reply Pop-ups & Inline Topic Renaming:** Real-time top-right pop-up cards when an agent replies to your chat (with inline quick reply & one-click `Open Chat`), plus inline chat topic renaming from both the sidebar and chat header.
+- **Interactive HTML & PDF Viewers (`/lampiran/[id]` & inline):** Dedicated sandboxed **HTML Viewer** (`Preview`, `Static`, `Source`, `Desktop / Tablet / Mobile` viewports, with automatic fallback for large `413` attachments up to 16 MB) and **PDF Viewer** (Safari-compatible inline Blob rendering, zoom, fit, page jump, and open-in-tab), alongside zero-dependency `.docx`/`.xlsx`/`.pptx` previews.
 - **Actionable Live Office Feed & Quick Approval Bar:** Real-time activity hub tracking handoffs, approvals, revisions, delegations, standups, chains, watchdog retries, and schedule events—plus one-click task review and approval directly from the floor HUD.
-- **Command Palette (`⌘K` / `Ctrl+K`):** Instant keyboard navigation and quick search across tasks, agent chats, desks, actions, and workspaces.
-- **Multi-Agent Orchestration, Playbooks & Workflow Hub:** Delegate goals across the team in **chain**, **parallel**, or **staged** modes, reuse saved playbooks, run team standups, inspect workspace metrics, and monitor integrations (Telegram, WhatsApp, Taiga, OneDrive, and signed outbound webhooks).
-- **Live Sync, Codex Credit Meter & Studio Sound Mixer:** Local Server-Sent Events (`/api/office/stream`) + optimistic Kanban updates, live Codex credit usage meter with breakdown popover, light/dark theme toggle, desktop notifications, and a built-in Web Audio **Lo-Fi Beat / Working / Mix** sound mixer.
+- **Command Palette (`⌘K` / `Ctrl+K`), Orchestration & Studio Sound Mixer:** Instant keyboard navigation, multi-agent orchestration (**chain / parallel / staged**), playbooks, integrations (Telegram, WhatsApp, Taiga, OneDrive, signed webhooks), live Codex credit meter, SSE live sync, and a Web Audio **Lo-Fi Beat / Working / Mix** sound mixer.
 
 ## Where data lives
 
@@ -48,6 +49,7 @@ Local files under `data/` (excluded from Git; back them up securely when moving 
 | `wa-session/`, `wa-queue.json` | WhatsApp Web login session and approved immediate/scheduled/when-done send queue. Keep private. |
 | `taiga.json` | Taiga credentials (`0600` permissions), project/story metadata, and logged activity keys. Keep private. |
 | `files-sync.json` | OneDrive folder links and copied-file sync metadata (actual files stay in OneDrive). |
+| `chat-titles.json` | Custom user-renamed chat topic titles per session. |
 | `judul.json` | Optional personal friendly issue titles; see `data/judul.example.json`. |
 | `cache/` | Local snapshot and digest caches (`snapshots.json`, `digests.json`) for faster loads. |
 | `shot-profile/`, `.locks/` | Headless browser screenshot profile and cross-process atomic locks. |
@@ -61,8 +63,10 @@ Local files under `data/` (excluded from Git; back them up securely when moving 
 
 ### Office Floor, Work Hours & Ambience
 
-The Office opens as a full-window interactive 2× pixel-art scene with 23 workstation positions (1 Founder/CEO private office + up to 5 human teammate desks + remaining AI agent desks with pagination). Hover or focus any seat for an unclipped top-layer status card, click desks to open the interactive agent drawer, or click room props (boardroom, coffee bar, lounge, pets) for natural interactions.
+The Office opens as a full-window interactive 2× pixel-art scene with 23 workstation positions (1 Founder/CEO private office + up to 5 human teammate desks + remaining AI agent desks with pagination). Hover or focus any seat for an unclipped top-layer status card, click desks to open the interactive agent drawer, or click room props (boardroom, coffee bar, Breakout Lounge, Knowledge & Print Hub, pets) for natural interactions. When anyone enters the Washroom, an automatic frosted-glass privacy curtain (`🔒 Occupied`) activates until they leave.
 
+- **Lighting & Weather:** Switch **Pelican Sky** (`Auto`, `Dawn`, `Day`, `Sunset`, `Night`) with diagonal window sunbeams and toggle **Cuaca** (`☀️ Cerah` / `🌧️ Hujan Rintik`) for cozy rain streaks, pond ripples, and warmer indoor lamp glow.
+- **Calm Working Motion:** Actively `working` agents stay calmly focused at their desks with subtle laptop screen glow (no rapid jitter), with at most one working agent occasionally taking a brief stretch/water stroll before returning.
 - **Working hours:** Monday–Friday **08:00–17:30** in `KANTOR_TIMEZONE` (default `Asia/Jakarta`).
 - **Lunch break:** **12:00–13:15** on work days—available agents naturally stroll to the lounge/coffee bar.
 - **Holidays & overtime:** Includes built-in Indonesian national holidays (2026–2027) and respects custom overrides in `data/work-calendar.json` (weekends and holidays remain off-duty unless an agent is actively working or the date is listed in `extraWorkDates`):
@@ -148,16 +152,16 @@ Clone `main`, install Node.js 22 LTS and Git, run `npm ci`, copy `.env.example` 
 
 | Surface | What it provides |
 |---|---|
-| **Office (`/`)** | 23-seat animated Stardew-style pixel office, live **Office Feed**, **Quick Approval Bar**, **Needs Attention** drawer, Codex credit meter, Studio Sound Mixer, quick message composer, and **Controls** (open/close switch, auto-schedule, workflow preview). |
+| **Office (`/`)** | 23-seat animated Stardew-style pixel office with sunbeams, rain mode, Washroom privacy blur, Breakout Lounge actions, Knowledge & Print Hub, live **Office Feed**, **Quick Approval Bar**, **Needs Attention** drawer, Codex credit meter, Studio Sound Mixer, and **Controls**. |
 | **Task Board (`/papan`)** | Per-project Kanban (`Backlog → Ready → In progress → Needs review → Done`) with optimistic drag-and-drop moves, assignee filters, and project creation. |
 | **Team Members (`/tim`)** | People and AI agents, workload meters, email invites, agent creation/profile editing, AI engine switching, and 24-preset avatar picker. |
 | **Knowledge & Files (`/files`)** | Per-agent OneDrive `Knowledge` & `Outputs` folders, linked external OneDrive folders, drag-and-drop uploads, and 15-minute automatic attachment syncing. |
-| **Task Pop-up** | Two-column review workspace: conversation + inline Office/PDF/image/CSV/Markdown previews + interactive **WhatsApp** and **Taiga** action cards on the left; parsed `## Summary`, interactive `## Questions` answer cards, `@mentions`, and approve/revise/stop/restart controls on the right. |
+| **Task Pop-up** | Two-column review workspace: conversation + inline HTML/PDF/Office/image/CSV/Markdown previews + interactive **WhatsApp** and **Taiga** action cards on the left; parsed `## Summary`, interactive `## Questions` answer cards, `@mentions`, and approve/revise/stop/restart controls on the right. |
 | **Workflow & Integrations Hub** | Inspect and manage active **Task Chains**, **Workspace Metrics**, **Playbooks**, **Team Standups**, **Goal Orchestration** (`chain` / `parallel` / `staged`), and **Integration Health** (including webhook test pings). |
 | **Command Palette (`⌘K` / `Ctrl+K`)** | Quick jump across tasks, agent chats, desks, workspaces, and office actions. |
-| **Continuous Agent Chat & Ask Mika** | Persistent per-context agent chat with history, attachments, and one-click "Turn into task" / manager delegation. |
+| **Continuous Agent Chat & Reply Pop-ups** | Persistent per-agent chat with inline topic renaming, attachments, one-click "Turn into task" / manager delegation, and global top-right reply pop-ups with inline quick reply. |
 | **Messages, Reminders & WhatsApp Contacts** | Human-to-human DMs, scheduled Telegram reminders, WhatsApp contact/group book, and optional `whatsapp-web.js` assistant bot. |
-| **Attachment Viewer (`/lampiran/[id]`)** | Authenticated full-page browser previewer for task/chat attachments (images, PDF, audio, video, CSV, Markdown, sandboxed HTML, and zero-dependency `.pptx`/`.docx`/`.xlsx` rendering). |
+| **Attachment Viewer (`/lampiran/[id]`)** | Authenticated full-page browser previewer featuring an interactive **HTML Viewer** (`Preview`/`Static`/`Source` + viewport switcher), **PDF Viewer** (zoom, fit, page jump, inline Blob rendering), images, audio/video, CSV, Markdown, and zero-dependency `.pptx`/`.docx`/`.xlsx` rendering. |
 | **Klipi (`⌥⇧K`)** | Floating quick-capture mascot for screenshots, background meeting/voice recording, notes, and files. |
 
 ## Optional settings (`.env.local`)
@@ -207,7 +211,7 @@ Agents created from **Team Members** include these blocks automatically, and you
 ## For developers
 
 - **Stack:** Next.js 15 (App Router), React 19, TypeScript (`strict: true`). All Multica API calls run server-side in `lib/multica.ts`; credentials never reach the browser.
-- **Security guard:** `middleware.ts` (`lib/request-guard.ts`) protects `/api/*` against DNS rebinding and cross-origin CSRF by restricting local `Host` headers to loopback addresses (`localhost`, `127.0.0.1`, `[::1]`, extendable via `KANTOR_ALLOWED_HOSTS`) and enforcing same-origin `Origin` / `Sec-Fetch-Site` / `Referer` checks on mutating requests. OOXML previews (`lib/office-preview.ts`) enforce ZIP bounds and decompression caps and render inside `sandbox=""` iframes. Local JSON stores use atomic locked writes (`lib/json-store.ts`, `lib/process-lock.ts`).
+- **Security guard:** `middleware.ts` (`lib/request-guard.ts`) protects `/api/*` against DNS rebinding and cross-origin CSRF by restricting local `Host` headers to loopback addresses (`localhost`, `127.0.0.1`, `[::1]`, extendable via `KANTOR_ALLOWED_HOSTS`) and enforcing same-origin `Origin` / `Sec-Fetch-Site` / `Referer` checks on mutating requests. OOXML previews (`lib/office-preview.ts`) enforce ZIP bounds and decompression caps inside `sandbox=""` iframes, and interactive HTML previews (`lib/viewer-utils.ts`) execute in an opaque origin (`sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"` without `allow-same-origin`). Local JSON stores use atomic locked writes (`lib/json-store.ts`, `lib/process-lock.ts`).
 - **Platform notes:** Core Multica views work on macOS and Windows. Local OneDrive auto-discovery (`~/Library/CloudStorage/OneDrive*`), Finder Open/Reveal, web screenshots (`scripts/web-shot.sh`), and WhatsApp bot Chrome auto-discovery are currently macOS-focused; set `KANTOR_ONEDRIVE` and `KANTOR_CHROME` to override paths on other platforms.
 - **Scripts:**
   - `npm run typecheck` — TypeScript check (`tsc --noEmit`).
