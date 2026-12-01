@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WorkspaceMetrics } from "@/lib/metrics";
 import type { IntegrationHealthItem } from "./api/integrations/route";
+import type { AutopilotView } from "./api/autopilots/route";
+import CharacterFace from "./character-face";
 import { Px, PxText } from "./pixel-icon";
 
 type ChainStepView = {
@@ -37,12 +39,14 @@ export default function WorkflowHubModal({
 }: {
   ws: string;
   workspaceName: string;
-  initialTab?: "chains" | "metrics" | "integrations";
+  initialTab?: "chains" | "autopilots" | "metrics" | "integrations";
   onOpenTask: (id: string, ws: string) => void;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<"chains" | "metrics" | "integrations">(initialTab);
+  const [tab, setTab] = useState<"chains" | "autopilots" | "metrics" | "integrations">(initialTab);
   const [chains, setChains] = useState<ChainView[] | null>(null);
+  const [autopilotsList, setAutopilotsList] = useState<AutopilotView[] | null>(null);
+  const [autopilotMsg, setAutopilotMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [metrics, setMetrics] = useState<WorkspaceMetrics | null>(null);
   const [integrations, setIntegrations] = useState<IntegrationHealthItem[] | null>(null);
   const [testingWebhook, setTestingWebhook] = useState(false);
@@ -56,6 +60,14 @@ export default function WorkflowHubModal({
     const j = await r.json();
     if (!r.ok || j.error) throw new Error(j.error || "Could not load chains.");
     setChains(j.chains ?? []);
+  }, [ws]);
+
+  const loadAutopilots = useCallback(async () => {
+    setErr(null);
+    const r = await fetch(`/api/autopilots?ws=${encodeURIComponent(ws)}`);
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || "Could not load autopilots.");
+    setAutopilotsList(j.autopilots ?? []);
   }, [ws]);
 
   const loadMetrics = useCallback(async () => {
@@ -77,12 +89,57 @@ export default function WorkflowHubModal({
   useEffect(() => {
     if (tab === "chains") {
       loadChains().catch(e => setErr(e instanceof Error ? e.message : String(e)));
+    } else if (tab === "autopilots") {
+      loadAutopilots().catch(e => setErr(e instanceof Error ? e.message : String(e)));
     } else if (tab === "metrics") {
       loadMetrics().catch(e => setErr(e instanceof Error ? e.message : String(e)));
     } else {
       loadIntegrations().catch(e => setErr(e instanceof Error ? e.message : String(e)));
     }
-  }, [tab, loadChains, loadMetrics, loadIntegrations]);
+  }, [tab, loadChains, loadAutopilots, loadMetrics, loadIntegrations]);
+
+  async function toggleAutopilot(ap: AutopilotView) {
+    const next = ap.status === "active" ? "paused" : "active";
+    setBusyId(`ap:${ap.id}`);
+    setAutopilotMsg(null);
+    setErr(null);
+    try {
+      const r = await fetch("/api/autopilots", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ws, id: ap.id, status: next }),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "Could not update autopilot.");
+      setAutopilotsList(cur => cur?.map(x => x.id === ap.id ? { ...x, status: next } : x) ?? cur);
+      setAutopilotMsg({ ok: true, text: `"${ap.title}" ${next === "active" ? "diaktifkan" : "dijeda"}.` });
+    } catch (e) {
+      setAutopilotMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function runAutopilotNow(ap: AutopilotView) {
+    setBusyId(`ap-run:${ap.id}`);
+    setAutopilotMsg(null);
+    setErr(null);
+    try {
+      const r = await fetch("/api/autopilots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ws, id: ap.id, action: "trigger" }),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "Could not trigger autopilot.");
+      setAutopilotMsg({ ok: true, text: `"${ap.title}" dipicu untuk berjalan sekarang.` });
+      await loadAutopilots().catch(() => {});
+    } catch (e) {
+      setAutopilotMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function testWebhook() {
     setTestingWebhook(true);
@@ -139,6 +196,9 @@ export default function WorkflowHubModal({
         <div className="tabs" role="tablist" style={{ padding: 0 }}>
           <button type="button" role="tab" className="tab" aria-selected={tab === "chains"} aria-pressed={tab === "chains"} onClick={() => setTab("chains")}>
             <Px name="play" /> Task Chains {chains ? `(${chains.filter(c => c.status === "active" || c.status === "paused").length})` : ""}
+          </button>
+          <button type="button" role="tab" className="tab" aria-selected={tab === "autopilots"} aria-pressed={tab === "autopilots"} onClick={() => setTab("autopilots")}>
+            <Px name="clock" /> Autopilots {autopilotsList ? `(${autopilotsList.filter(a => a.status === "active").length}/${autopilotsList.length})` : ""}
           </button>
           <button type="button" role="tab" className="tab" aria-selected={tab === "metrics"} aria-pressed={tab === "metrics"} onClick={() => setTab("metrics")}>
             <Px name="sparkle" /> Operational Insights
@@ -296,6 +356,61 @@ export default function WorkflowHubModal({
                   </div>
                 </div>
               </>
+            )}
+          </div>
+        )}
+
+        {tab === "autopilots" && (
+          <div className="wfhub-body">
+            <div className="wfhub-bar">
+              <span className="desc">Rutinitas terjadwal Multica (Autopilots): aktifkan, jeda, atau jalankan langsung.</span>
+              <button type="button" className="btn sm" onClick={() => loadAutopilots().catch(e => setErr(e instanceof Error ? e.message : String(e)))}>
+                <Px name="refresh" /> Refresh
+              </button>
+            </div>
+            {autopilotMsg && <div className={`note ${autopilotMsg.ok ? "good" : "bad"}`}>{autopilotMsg.text}</div>}
+            {!autopilotsList ? (
+              <div className="loading"><span className="spinner" /> Loading autopilots…</div>
+            ) : !autopilotsList.length ? (
+              <p className="desc">Belum ada Autopilot / rutinitas di workspace ini. Minta Office Manager di chat untuk membuat rutinitas harian atau mingguan.</p>
+            ) : (
+              <div className="int-grid">
+                {autopilotsList.map(ap => {
+                  const active = ap.status === "active";
+                  const busyToggle = busyId === `ap:${ap.id}`;
+                  const busyRun = busyId === `ap-run:${ap.id}`;
+                  return (
+                    <article key={ap.id} className={`int-card st-${active ? "connected" : "off"}`}>
+                      <header className="int-head">
+                        <b><PxText text={ap.title} /></b>
+                        <span className={`pill ${active ? "p-done" : "p-paused"}`}>
+                          {active ? "Active" : "Paused"}
+                        </span>
+                      </header>
+                      {ap.description && <p className="int-sum">{ap.description}</p>}
+                      <div className="ap-meta">
+                        {ap.agent && (
+                          <span className="ap-agent">
+                            <CharacterFace face={ap.agent.face} size={18} shape="circle" />
+                            <span>{ap.agent.name}</span>
+                          </span>
+                        )}
+                        {ap.schedule && <span className="desc"><Px name="clock" /> {ap.schedule}{ap.timezone ? ` (${ap.timezone})` : ""}</span>}
+                        {ap.lastRunAt && <small className="desc">Terakhir jalan: {new Date(ap.lastRunAt).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>}
+                        {ap.nextRunAt && <small className="desc">Berikutnya: {new Date(ap.nextRunAt).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>}
+                      </div>
+                      <div className="int-foot">
+                        <button type="button" className="btn sm" disabled={!!busyId} onClick={() => void toggleAutopilot(ap)}>
+                          {busyToggle ? "Saving…" : active ? <><Px name="pause" /> Pause</> : <><Px name="play" /> Resume</>}
+                        </button>
+                        <button type="button" className="btn sm primary" disabled={!!busyId} onClick={() => void runAutopilotNow(ap)}>
+                          {busyRun ? "Running…" : <><Px name="bolt" /> Run now</>}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

@@ -27,7 +27,10 @@ const COL_LABEL = { backlog: "Backlog", todo: "Ready", in_progress: "In progress
 
 function Engine({ m, team, onSaved }: { m: Mate; team: Team; onSaved: (msg: string) => void }) {
   const [val, setVal] = useState(m.runtimeId ?? "");
+  const [model, setModel] = useState(m.model ?? "");
+  const [thinking, setThinking] = useState(m.thinkingLevel ?? "");
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setVal(m.runtimeId ?? ""); setModel(m.model ?? ""); setThinking(m.thinkingLevel ?? ""); }, [m.runtimeId, m.model, m.thinkingLevel]);
   async function change(id: string) {
     const prev = val; setVal(id); setBusy(true);
     try {
@@ -37,18 +40,61 @@ function Engine({ m, team, onSaved }: { m: Mate; team: Team; onSaved: (msg: stri
     } catch (e) { setVal(prev); onSaved(`Couldn't switch engine: ${e instanceof Error ? e.message : String(e)}`); }
     finally { setBusy(false); }
   }
+  async function saveModel(nextModel: string, nextThinking: string) {
+    const prevM = model, prevT = thinking;
+    setModel(nextModel); setThinking(nextThinking); setBusy(true);
+    try {
+      const j = await (await fetch("/api/crew", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ws: team.workspaceId, agentId: m.id, model: nextModel.trim(), thinkingLevel: nextThinking }),
+      })).json();
+      if (j.error) throw new Error(j.error);
+      onSaved(`${m.name}: ${j.message}`);
+    } catch (e) {
+      setModel(prevM); setThinking(prevT);
+      onSaved(`Couldn't update model: ${e instanceof Error ? e.message : String(e)}`);
+    } finally { setBusy(false); }
+  }
   return (
-    <label className="engine"><Px name="gear" /> AI engine
-      <select className="input" value={val} disabled={busy} onChange={e => change(e.target.value)}>
-        {!team.runtimes.some(r => r.id === val) && <option value="">— none —</option>}
-        {team.runtimes.map(r => (
-          <option key={r.id} value={r.id} disabled={!r.usable && r.id !== val}>
-            {r.name}{!r.usable ? ` (private${r.owner ? ` · ${r.owner}'s laptop` : ""})` : r.online ? "" : " (offline)"}
-          </option>
-        ))}
-      </select>
-      {busy && <span className="spinner sm" />}
-    </label>
+    <div className="engine-stack">
+      <label className="engine"><Px name="gear" /> AI engine
+        <select className="input" value={val} disabled={busy} onChange={e => change(e.target.value)}>
+          {!team.runtimes.some(r => r.id === val) && <option value="">— none —</option>}
+          {team.runtimes.map(r => (
+            <option key={r.id} value={r.id} disabled={!r.usable && r.id !== val}>
+              {r.name}{!r.usable ? ` (private${r.owner ? ` · ${r.owner}'s laptop` : ""})` : r.online ? "" : " (offline)"}
+            </option>
+          ))}
+        </select>
+        {busy && <span className="spinner sm" />}
+      </label>
+      <div className="engine-model-row">
+        <input
+          className="input sm"
+          list="team-model-presets"
+          placeholder="Model (default)"
+          aria-label={`${m.name} AI model`}
+          value={model}
+          disabled={busy}
+          onChange={e => setModel(e.target.value)}
+          onBlur={() => { if (model.trim() !== (m.model ?? "")) void saveModel(model, thinking); }}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void saveModel(model, thinking); } }}
+        />
+        <select
+          className="input sm"
+          aria-label={`${m.name} thinking level`}
+          value={thinking}
+          disabled={busy}
+          onChange={e => void saveModel(model, e.target.value)}
+        >
+          <option value="">Thinking: Default</option>
+          <option value="low">Thinking: Low</option>
+          <option value="medium">Thinking: Medium</option>
+          <option value="high">Thinking: High</option>
+        </select>
+      </div>
+    </div>
   );
 }
 
@@ -418,6 +464,13 @@ export default function TeamView({ team }: { team: Team }) {
           onClose={() => setChat(null)} onMakeTask={() => { setChat(null); router.push(`/papan?ws=${team.workspaceId}`); }} />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
+      <datalist id="team-model-presets">
+        <option value="gpt-5.3-codex" />
+        <option value="gpt-5.2-codex" />
+        <option value="claude-sonnet-4-6" />
+        <option value="claude-opus-4-6" />
+        <option value="gemini-2.5-pro" />
+      </datalist>
     </>
   );
 }

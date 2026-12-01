@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { chatSessions, createChat, loadDirectory } from "@/lib/multica";
 import { readCharacters } from "@/lib/characters";
 import { assignUniqueFaces, defaultFace } from "@/lib/character-presets";
-import { readChatTitles } from "@/lib/chat-titles";
+import { readChatTitles, readArchivedChats } from "@/lib/chat-titles";
 import { resolveChatTitle } from "@/lib/chat-panel-helpers";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +15,11 @@ export async function GET(req: Request) {
   const sessionsOnly = u.searchParams.get("sessionsOnly") === "1";
   try {
     const customTitles = readChatTitles();
+    const archivedIds = readArchivedChats();
     const mapSessions = (all: Awaited<ReturnType<typeof chatSessions>>) =>
       all
         .filter(c => !agent || c.agent_id === agent)
-        .filter(c => c.status !== "archived")
+        .filter(c => c.status !== "archived" && !archivedIds.has(c.id))
         .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
         .map(c => ({
           id: c.id,

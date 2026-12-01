@@ -8,7 +8,7 @@ import { memberCharacterKey, readCharacters } from "./characters";
 import { assignUniqueFaces, defaultFace } from "./character-presets";
 
 export type Message = {
-  id: string; who: string; whoKind: "agent" | "member" | "system"; emoji: string | null; face?: string | null; when: string; text: string;
+  id: string; parentId?: string | null; who: string; whoKind: "agent" | "member" | "system"; emoji: string | null; face?: string | null; when: string; text: string;
   images: { id: string; name: string; url: string }[]; files: { id: string; name: string; url: string }[];
 };
 export type TaskDetail = {
@@ -62,7 +62,7 @@ export async function buildDetail(id: string, wsPick?: string | null): Promise<T
     .filter(c => !c.deleted_at)
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
     .map(c => ({
-      id: c.id, who: nameOf(c.author_type, c.author_id), whoKind: c.author_type === "agent" ? "agent" : c.author_type === "member" ? "member" : "system",
+      id: c.id, parentId: c.parent_id ?? null, who: nameOf(c.author_type, c.author_id), whoKind: c.author_type === "agent" ? "agent" : c.author_type === "member" ? "member" : "system",
       emoji: emojiOf(c.author_type, c.author_id), face: faceOf(c.author_type, c.author_id), when: when(c.created_at), text: c.content, ...files(c.attachments ?? []),
     }));
   // Rak "Hasil kerja": semua file, baik yang dikirim di pesan maupun yang ditempel langsung ke task.

@@ -49,6 +49,8 @@ const TaskOutputPane = memo(function TaskOutputPane({
   bodyRef,
   onRunAction,
   onStartRename,
+  onReplyTo,
+  onJumpTo,
 }: {
   d: TaskDetail;
   ws: string;
@@ -64,8 +66,11 @@ const TaskOutputPane = memo(function TaskOutputPane({
   bodyRef: React.RefObject<HTMLDivElement | null>;
   onRunAction: (action: "stop-extra" | "stop" | "restart") => void;
   onStartRename: () => void;
+  onReplyTo: (m: { id: string; who: string; excerpt: string }) => void;
+  onJumpTo: (mid: string) => void;
 }) {
   const dg = d.digest;
+  const msgById = useMemo(() => new Map(d.messages.map(m => [m.id, m])), [d.messages]);
   const briefBlocks = useMemo(() => actionBlocks(d.brief), [d.brief]);
   const lastFilesMsg = useMemo(() => [...d.messages].reverse().find(m => m.files.length > 0)?.id ?? null, [d.messages]);
   const selectedArtifact = useMemo(
@@ -91,20 +96,44 @@ const TaskOutputPane = memo(function TaskOutputPane({
               </div>
             )}
             {d.messages.length === 0 && !pending && !briefBlocks && <p className="desc">No messages yet. The agent will post results here.</p>}
-            {d.messages.map(m => (
-              <div key={m.id} id={`m-${m.id}`} className={`msg ${m.whoKind === "member" ? "me" : "bot"} ${dg?.messageId === m.id ? "hl" : ""}`}>
-                <div className="from"><span className="from-who">{m.face ? <><CharacterFace face={m.face} size={18} shape="circle" /> </> : null}{m.who}</span><span>{m.when}</span></div>
-                {m.text && <div className="md">{md(m.text, ws)}</div>}
-                {/* The newest files are previewed right here in the conversation, so revisions can be checked without leaving. */}
-                {m.id === lastFilesMsg && m.files.map(f => <FilePreview key={f.id} f={f} />)}
-                {(m.images.length > 0 || (m.files.length > 0 && m.id !== lastFilesMsg)) && (
-                  <div className="minifiles">
-                    {m.images.map(f => <button key={f.id} className="mini-img" onClick={() => { setPick(f.id); setTab("files"); }} title={`View ${f.name}`}><img src={f.url} alt={f.name} /></button>)}
-                    {m.id !== lastFilesMsg && m.files.map(f => <button key={f.id} className="chip" onClick={() => { setPick(f.id); setTab("files"); }}><Px name="clip" /> {f.name}</button>)}
+            {d.messages.map(m => {
+              const parent = m.parentId ? msgById.get(m.parentId) : undefined;
+              const excerpt = (m.text || "").replace(/\s+/g, " ").trim().slice(0, 72) || "lampiran";
+              return (
+                <div key={m.id} id={`m-${m.id}`} className={`msg ${m.whoKind === "member" ? "me" : "bot"} ${dg?.messageId === m.id ? "hl" : ""}`}>
+                  {parent && (
+                    <button type="button" className="msg-reply-ref" onClick={() => onJumpTo(parent.id)}>
+                      ↩ Membalas <b>{parent.who}</b>: {(parent.text || "").replace(/\s+/g, " ").trim().slice(0, 64) || "lampiran"}
+                    </button>
+                  )}
+                  <div className="from">
+                    <span className="from-who">{m.face ? <><CharacterFace face={m.face} size={18} shape="circle" /> </> : null}{m.who}</span>
+                    <span className="from-right">
+                      <span>{m.when}</span>
+                      {d.mode !== "closed" && (
+                        <button
+                          type="button"
+                          className="msg-reply-btn"
+                          onClick={() => onReplyTo({ id: m.id, who: m.who, excerpt })}
+                          title={`Balas komentar ${m.who}`}
+                        >
+                          ↩ Reply
+                        </button>
+                      )}
+                    </span>
                   </div>
-                )}
-              </div>
-            ))}
+                  {m.text && <div className="md">{md(m.text, ws)}</div>}
+                  {/* The newest files are previewed right here in the conversation, so revisions can be checked without leaving. */}
+                  {m.id === lastFilesMsg && m.files.map(f => <FilePreview key={f.id} f={f} />)}
+                  {(m.images.length > 0 || (m.files.length > 0 && m.id !== lastFilesMsg)) && (
+                    <div className="minifiles">
+                      {m.images.map(f => <button key={f.id} className="mini-img" onClick={() => { setPick(f.id); setTab("files"); }} title={`View ${f.name}`}><img src={f.url} alt={f.name} /></button>)}
+                      {m.id !== lastFilesMsg && m.files.map(f => <button key={f.id} className="chip" onClick={() => { setPick(f.id); setTab("files"); }}><Px name="clip" /> {f.name}</button>)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {pending && (
               <div className="msg me sending">
                 <div className="from"><span>You</span><span><span className="spinner sm" /> sending…</span></div>
@@ -176,6 +205,7 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
   const [answers, setAnswers] = useState<Record<number, Ans>>({});
   const [link, setLink] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [replyTo, setReplyTo] = useState<{ id: string; who: string; excerpt: string } | null>(null);
   const [pending, setPending] = useState<{ text: string; files: string[] } | null>(null);
   const [watchUntil, setWatchUntil] = useState(0);
   const [tab, setTab] = useState<Tab>("chat");
@@ -277,10 +307,18 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
     if (shown || files.length) setPending({ text: shown, files: files.map(f => f.name) });
     try {
       const fileIds = files.length ? await uploadAll(files, ws, id) : [];
-      const r = await fetch(`/api/task/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ws, action, ...extra, text: out, files: fileIds }) });
+      const payload = {
+        ws,
+        action,
+        ...(replyTo && (action === "reply" || action === "revise") ? { parentId: replyTo.id } : {}),
+        ...extra,
+        text: out,
+        files: fileIds,
+      };
+      const r = await fetch(`/api/task/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const j = await r.json();
       if (j.error) throw new Error(j.error);
-      setD(j); setText(""); setPicked([]); setAnswers({}); setLink(""); setFiles([]); setConfirm(null); setHandoffOpen(false); onChanged();
+      setD(j); setText(""); setPicked([]); setAnswers({}); setLink(""); setFiles([]); setReplyTo(null); setConfirm(null); setHandoffOpen(false); onChanged();
       if (j.handoff) setHandoffDone(j.handoff);
       if (["approve", "approve-handoff", "done", "revise", "reply"].includes(action)) {
         window.dispatchEvent(new CustomEvent("kantor:workflow", {
@@ -342,10 +380,18 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
   }, [d]);
   const waTaskValue = useMemo(() => ({ id, ws, title: d?.title ?? "" }), [id, ws, d?.title]);
 
-  const jumpTo = (mid: string) => {
+  const jumpTo = useCallback((mid: string) => {
     setTab("chat");
     requestAnimationFrame(() => document.getElementById(`m-${mid}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
+  }, []);
+
+  const handleReplyTo = useCallback((target: { id: string; who: string; excerpt: string }) => {
+    setReplyTo(target);
+    requestAnimationFrame(() => document.getElementById("msg")?.focus());
+  }, []);
+
+  const currentAssigneeValue = d?.assignee.kind && d.assignee.id ? `${d.assignee.kind}:${d.assignee.id}` : "";
+  const canReassign = !!d && d.status !== "in_progress" && d.mode !== "closed";
 
   const head = (
     <div className="tp-head">
@@ -358,7 +404,34 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
             <button type="button" className="btn sm" onClick={() => setRenaming(false)}>Cancel</button>
           </form>
         ) : <h2>{d ? <PxText text={d.title} /> : "Loading…"}</h2>}
-        <div className="role">{d ? [d.assignee.name ?? "Unassigned", d.project ?? "No project"].join(" · ") : ""}
+        <div className="role tp-role-row">
+          {d && canReassign ? (
+            <select
+              className="tp-assign-select"
+              aria-label="Reassign task"
+              disabled={!!busy}
+              value={currentAssigneeValue}
+              onChange={e => {
+                const v = e.target.value;
+                if (!v) { void act("assign", { assigneeType: null, assigneeId: null }); return; }
+                const [kind, aid] = v.split(":");
+                if (kind === "agent" || kind === "member") {
+                  void act("assign", { assigneeType: kind, assigneeId: aid });
+                }
+              }}
+            >
+              <option value="">Unassigned</option>
+              <optgroup label="People">
+                {d.people.filter(p => p.kind === "member").map(p => <option key={p.id} value={`member:${p.id}`}>{p.name}{p.name === d.me ? " (you)" : ""}</option>)}
+              </optgroup>
+              <optgroup label="AI agents">
+                {d.people.filter(p => p.kind === "agent").map(p => <option key={p.id} value={`agent:${p.id}`}>{p.name}</option>)}
+              </optgroup>
+            </select>
+          ) : (
+            <span>{d ? (d.assignee.name ?? "Unassigned") : ""}</span>
+          )}
+          {d && <span>· {d.project ?? "No project"}</span>}
           {d?.dueText && <span className={`due ${d.dueFlag ?? "ok"}`}>{d.dueFlag === "late" ? <><Px name="dot-late" /> </> : d.dueFlag === "risk" ? <><Px name="dot-risk" /> </> : d.dueFlag === "done" ? <><Px name="check" /> </> : <><Px name="calendar" /> </>}{d.dueText}</span>}
         </div>
       </div>
@@ -398,6 +471,8 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
           bodyRef={body}
           onRunAction={handleRunAction}
           onStartRename={handleStartRename}
+          onReplyTo={handleReplyTo}
+          onJumpTo={jumpTo}
         />
 
         {/* ---- Right: your part ---- */}
@@ -465,6 +540,14 @@ export default function TaskPanel({ id, ws, onClose, onChanged }: { id: string; 
                           <label htmlFor="proof" className="sect">Link to the result (optional)</label>
                           <input id="proof" className="input" type="url" placeholder="https://…" value={link} onChange={e => setLink(e.target.value)} />
                         </>
+                      )}
+                      {replyTo && (
+                        <div className="tp-replying" role="status">
+                          <span>↩ Membalas <b>{replyTo.who}</b>: {replyTo.excerpt}</span>
+                          <button type="button" className="ch-edit-act" onClick={() => setReplyTo(null)} aria-label="Batalkan balasan berutas" title="Batal">
+                            <Px name="close" size="0.8em" />
+                          </button>
+                        </div>
                       )}
                       <label htmlFor="msg" className="sect">{dg?.open && dg.questions.length ? "Anything else? (optional)" : d.mode === "review" ? "Feedback for the agent" : d.mode === "human" ? "Note (optional)" : "Instructions"}</label>
                       <MentionBox id="msg" value={text} onChange={setText} people={d.people} picked={picked} onPick={setPicked}

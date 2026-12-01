@@ -142,10 +142,45 @@ export default function AgentDeskDrawer({
   const [savingSquad, setSavingSquad] = useState(false);
   const [engineId, setEngineId] = useState(desk.runtimeId ?? "");
   const [savingEngine, setSavingEngine] = useState(false);
+  const [modelVal, setModelVal] = useState(desk.model ?? "");
+  const [thinkingVal, setThinkingVal] = useState(desk.thinkingLevel ?? "");
+  const [savingModel, setSavingModel] = useState(false);
   const [face, setFace] = useState(desk.face ?? "raya");
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [savingFace, setSavingFace] = useState(false);
   const [setupErr, setSetupErr] = useState<string | null>(null);
+  useEffect(() => {
+    setModelVal(desk.model ?? "");
+    setThinkingVal(desk.thinkingLevel ?? "");
+  }, [desk.agentId, desk.model, desk.thinkingLevel]);
+
+  async function saveModelThinking(nextModel: string, nextThinking: string) {
+    setSavingModel(true);
+    setSetupErr(null);
+    try {
+      const r = await fetch("/api/crew", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ws: office.workspaceId,
+          agentId: desk.agentId,
+          model: nextModel.trim(),
+          thinkingLevel: nextThinking,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "Could not update model/thinking.");
+      setModelVal(nextModel.trim());
+      setThinkingVal(nextThinking);
+      onDeskPatched({ model: nextModel.trim() || null, thinkingLevel: nextThinking || null });
+      onToast(`${desk.name}: ${j.message}`);
+      onRefresh();
+    } catch (e) {
+      setSetupErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingModel(false);
+    }
+  }
 
   const otherDesks = useMemo(() => allDesks.filter(d => d.agentId !== desk.agentId), [allDesks, desk.agentId]);
 
@@ -840,6 +875,56 @@ export default function AgentDeskDrawer({
                 {savingEngine && <span className="spinner sm" />}
               </div>
               <small className="hint">Switching engines updates this agent directly in Multica.</small>
+            </div>
+
+            <div className="desk-setup-box">
+              <label className="sect" htmlFor="desk-model-input">AI Model &amp; Thinking Level</label>
+              <div className="desk-setup-row">
+                <input
+                  id="desk-model-input"
+                  className="input"
+                  list="kantor-model-presets"
+                  placeholder="Default runtime model (e.g. gpt-5.3-codex, claude-sonnet-4-6)"
+                  value={modelVal}
+                  disabled={savingModel}
+                  onChange={e => setModelVal(e.target.value)}
+                />
+                <datalist id="kantor-model-presets">
+                  <option value="gpt-5.3-codex" />
+                  <option value="gpt-5.2-codex" />
+                  <option value="claude-sonnet-4-6" />
+                  <option value="claude-opus-4-6" />
+                  <option value="gemini-2.5-pro" />
+                </datalist>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={savingModel || modelVal.trim() === (desk.model ?? "")}
+                  onClick={() => void saveModelThinking(modelVal, thinkingVal)}
+                >
+                  {savingModel ? "Saving…" : "Save"}
+                </button>
+              </div>
+              <div className="world-light-seg" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", marginTop: 8 }} role="group" aria-label="Thinking level">
+                {([
+                  ["", "Default"],
+                  ["low", "Low"],
+                  ["medium", "Medium"],
+                  ["high", "High"],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="theme-seg-btn"
+                    disabled={savingModel}
+                    aria-pressed={(thinkingVal || "") === val}
+                    onClick={() => void saveModelThinking(modelVal, val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <small className="hint">Ubah model AI dan kedalaman reasoning agent langsung di Multica.</small>
             </div>
 
             <div className="desk-setup-box">

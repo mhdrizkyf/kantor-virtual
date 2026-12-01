@@ -19,8 +19,13 @@ function CardItem({ c, showProject, onOpen, draggable }: { c: Card; showProject:
       <b className="kc-t"><PxText text={c.title} /></b>
       {showProject && <span className="kc-proj">{c.project ? <>{c.projectIcon ? <Emo e={c.projectIcon} /> : <Px name="folder" />} {c.project}</> : <><Px name="loose" /> No project</>}</span>}
       <span className="kc-foot">
-        {c.who ? <span className={`kc-who ${c.who.kind}`}><i>{c.who.face ? <CharacterFace face={c.who.face} size={20} shape="circle" /> : c.who.name.slice(0, 1).toUpperCase()}</i>{c.who.name}</span>
-          : <span className="kc-who none"><i>?</i>Unassigned</span>}
+        {c.who ? (
+          <span className={`kc-who ${c.who.kind}`}>
+            <i>{c.who.face ? <CharacterFace face={c.who.face} size={20} shape="circle" /> : c.who.name.slice(0, 1).toUpperCase()}</i>
+            {c.who.kind === "member" && c.who.online && <span className="kc-online-dot" title="Online di kantor" aria-label="Online" />}
+            {c.who.name}
+          </span>
+        ) : <span className="kc-who none"><i>?</i>Unassigned</span>}
         {c.dueText && <span className={`due ${c.dueFlag ?? "ok"}`}>{c.dueFlag === "late" ? <><Px name="dot-late" /> </> : c.dueFlag === "risk" ? <><Px name="dot-risk" /> </> : <><Px name="calendar" /> </>}{c.dueText}</span>}
       </span>
     </button>
@@ -54,7 +59,11 @@ function NewCard({ board, project, onDone }: { board: Board; project: string; on
             <select className="input" value={who} onChange={e => setWho(e.target.value)}>
               <option value="">Nobody yet (decide later)</option>
               <optgroup label="AI agents">{board.people.filter(p => p.kind === "agent").map(p => <option key={p.id} value={`agent:${p.id}`}>{p.name}</option>)}</optgroup>
-              <optgroup label="People">{board.people.filter(p => p.kind === "member").map(p => <option key={p.id} value={`member:${p.id}`}>{p.name}</option>)}</optgroup>
+              <optgroup label="People">{board.people.filter(p => p.kind === "member").map(p => (
+                <option key={p.id} value={`member:${p.id}`}>
+                  {p.name}{board.meId === p.id ? " (you)" : ""}{board.onlineMemberIds?.includes(p.id) ? " · Online" : ""}
+                </option>
+              ))}</optgroup>
             </select>
           </label>
           <label>Project
@@ -136,10 +145,15 @@ export default function BoardView({ board, initialProject }: { board: Board; ini
     history.replaceState(null, "", u);
   }, [proj]);
 
+  const onlineSet = useMemo(() => new Set(board.onlineMemberIds ?? []), [board.onlineMemberIds]);
+  const myOpenCount = useMemo(
+    () => (board.meId ? effectiveCards.filter(c => c.col !== "done" && c.who?.kind === "member" && c.who.id === board.meId).length : 0),
+    [effectiveCards, board.meId]
+  );
   const shown = useMemo(() => effectiveCards.filter(c =>
     (proj === "all" || (proj === LOOSE ? !c.projectId : c.projectId === proj)) &&
-    (who === "all" || (who === "agents" ? c.who?.kind === "agent" : who === "humans" ? c.who?.kind === "member" : who === "nobody" ? !c.who : c.who?.id === who))
-  ), [effectiveCards, proj, who]);
+    (who === "all" || (who === "me" ? (c.who?.kind === "member" && c.who.id === board.meId) : who === "agents" ? c.who?.kind === "agent" : who === "humans" ? c.who?.kind === "member" : who === "nobody" ? !c.who : c.who?.id === who))
+  ), [effectiveCards, proj, who, board.meId]);
   const current = board.projects.find(p => p.id === proj);
   const total = effectiveCards.filter(c => c.col !== "done").length;
 
@@ -183,15 +197,33 @@ export default function BoardView({ board, initialProject }: { board: Board; ini
               proj === LOOSE ? "Loose tasks that don't belong to a project yet." :
               current ? <>{current.icon ? <><Emo e={current.icon} /> </> : null}{`${current.name}: ${current.open} open, ${current.done} done${current.due ? ` · due ${new Date(current.due + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}.`}</> : ""}
           </p>
-          <label className="whofilter">Show tasks for
-            <select className="input" value={who} onChange={e => setWho(e.target.value)}>
-              <option value="all">everyone</option>
-              <option value="agents">All agents</option>
-              <option value="humans">All people</option>
-              <option value="nobody">Unassigned</option>
-              {board.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
+          <div className="boardbar-right">
+            {board.meId && (
+              <button
+                type="button"
+                className={`btn sm${who === "me" ? " primary" : ""}`}
+                aria-pressed={who === "me"}
+                onClick={() => setWho(cur => (cur === "me" ? "all" : "me"))}
+                title="Filter task yang di-assign ke kamu"
+              >
+                <Px name="person" /> Assigned to Me {myOpenCount > 0 ? `(${myOpenCount})` : ""}
+              </button>
+            )}
+            <label className="whofilter">Show tasks for
+              <select className="input" value={who} onChange={e => setWho(e.target.value)}>
+                <option value="all">everyone</option>
+                {board.meId && <option value="me">Assigned to Me ({myOpenCount})</option>}
+                <option value="agents">All agents</option>
+                <option value="humans">All people</option>
+                <option value="nobody">Unassigned</option>
+                {board.people.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.kind === "member" && onlineSet.has(p.id) ? " · Online" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         <p role="status" className="hint">{moveNotice || "Drag tasks between columns. Open a task to start or stop active work."}</p><div className="kanban" aria-busy={moving}>

@@ -105,9 +105,15 @@ export async function issueDetail(id: string, wsPick?: string | null) {
   return { issue, comments, attachments, me };
 }
 
-export async function addComment(wsPick: string | null | undefined, issueId: string, content: string, suppressAgentIds: string[] = [], attachmentIds: string[] = []) {
+export async function addComment(wsPick: string | null | undefined, issueId: string, content: string, suppressAgentIds: string[] = [], attachmentIds: string[] = [], parentId?: string | null) {
   const ws = await workspace(wsPick);
-  return call("POST", `/api/issues/${issueId}/comments`, ws.id, { content, type: "comment", suppress_agent_ids: suppressAgentIds, attachment_ids: attachmentIds });
+  return call("POST", `/api/issues/${issueId}/comments`, ws.id, {
+    content,
+    type: "comment",
+    suppress_agent_ids: suppressAgentIds,
+    attachment_ids: attachmentIds,
+    ...(parentId ? { parent_id: parentId } : {}),
+  });
 }
 
 /** Run yang sedang berjalan / antre untuk satu task. */
@@ -541,7 +547,20 @@ export async function saveKantorSettings(wsPick: string | null | undefined, k: K
   return call("PATCH", `/api/workspaces/${ws.id}`, ws.id, { settings });
 }
 
-export type Autopilot = { id: string; title: string; status: string };
+export type Autopilot = {
+  id: string;
+  title: string;
+  status: string;
+  description?: string | null;
+  assignee_id?: string | null;
+  agent_id?: string | null;
+  schedule?: string | null;
+  cron?: string | null;
+  timezone?: string | null;
+  next_run_at?: string | null;
+  last_run_at?: string | null;
+  updated_at?: string | null;
+};
 export async function autopilots(wsPick?: string | null) {
   const ws = await workspace(wsPick);
   return get<unknown>("/api/autopilots", ws.id).then(d => list<Autopilot>(d, "autopilots"));
@@ -549,6 +568,14 @@ export async function autopilots(wsPick?: string | null) {
 export async function setAutopilotStatus(wsPick: string | null | undefined, id: string, status: "active" | "paused") {
   const ws = await workspace(wsPick);
   return call("PATCH", `/api/autopilots/${id}`, ws.id, { status });
+}
+export async function triggerAutopilot(wsPick: string | null | undefined, id: string) {
+  const ws = await workspace(wsPick);
+  try {
+    return await call("POST", `/api/autopilots/${id}/trigger`, ws.id, {});
+  } catch {
+    return call("POST", `/api/autopilots/${id}/run`, ws.id, {});
+  }
 }
 /** Ubah sebagian pengaturan worker (mis. pindah mesin AI). Field lain tidak disentuh. */
 export async function updateAgent(workspaceId: string, agentId: string, patch: Record<string, unknown>) {
@@ -603,6 +630,14 @@ export async function markChatRead(wsPick: string | null | undefined, sessionId:
 export async function renameChat(wsPick: string | null | undefined, sessionId: string, title: string) {
   const ws = await workspace(wsPick);
   return call("PATCH", `/api/chat/sessions/${sessionId}`, ws.id, { title }).catch(() => null);
+}
+export async function archiveChat(wsPick: string | null | undefined, sessionId: string) {
+  const ws = await workspace(wsPick);
+  try {
+    return await call("PATCH", `/api/chat/sessions/${sessionId}`, ws.id, { status: "archived" });
+  } catch {
+    return call("DELETE", `/api/chat/sessions/${sessionId}`, ws.id).catch(() => null);
+  }
 }
 
 // ---- File: isi teks (untuk pratinjau) dan file asli ----

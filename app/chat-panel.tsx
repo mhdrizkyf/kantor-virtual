@@ -81,6 +81,7 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
   const [editingWhere, setEditingWhere] = useState<"side" | "head" | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
+  const [archivedUndo, setArchivedUndo] = useState<Session | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const hydratedRef = useRef(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -167,6 +168,47 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
       setSavingTitle(false);
     }
   }, [editingId, savingTitle, editTitle, sessions, cancelRename, ws]);
+
+  const archiveTopic = useCallback(async (target: Session) => {
+    cancelRename();
+    setErr(null);
+    const remaining = (sessions ?? []).filter(x => x.id !== target.id);
+    setSessions(remaining);
+    setArchivedUndo(target);
+    if (sid === target.id) {
+      const next = remaining.find(x => x.agentId === agent.id) ?? null;
+      if (next) {
+        setSid(next.id);
+        writeActiveChatId(ws, next.agentId, next.id);
+      } else {
+        setSid(null);
+        setMsgs([]);
+      }
+    }
+    try {
+      const r = await fetch(`/api/chat/${encodeURIComponent(target.id)}?ws=${encodeURIComponent(ws)}`, { method: "DELETE" });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "Gagal mengarsipkan topik.");
+    } catch (e2) {
+      setSessions(cur => [target, ...(cur ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      setArchivedUndo(null);
+      setErr(e2 instanceof Error ? e2.message : String(e2));
+    }
+  }, [cancelRename, sessions, sid, agent.id, ws]);
+
+  const undoArchive = useCallback(async () => {
+    if (!archivedUndo) return;
+    const restored = archivedUndo;
+    setArchivedUndo(null);
+    setSessions(cur => [restored, ...(cur ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    try {
+      await fetch(`/api/chat/${encodeURIComponent(restored.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ws, archived: false }),
+      });
+    } catch { /* best-effort restore */ }
+  }, [archivedUndo, ws]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -317,21 +359,41 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
                       <span className="ch-t"><b>{x.title}</b><small>{byId(x.agentId)?.name ?? "Agent"}</small></span>
                       {x.unread > 0 && <span className="sl-badge">{x.unread}</span>}
                     </button>
-                    <button
-                      type="button"
-                      className="ch-rename-btn"
-                      onClick={e => { e.stopPropagation(); beginRename(x.id, x.title, "side"); }}
-                      title="Ganti judul topik"
-                      aria-label={`Ganti judul topik ${x.title}`}
-                    >
-                      <Px name="edit" size="0.9em" />
-                    </button>
+                    <div className="ch-item-acts">
+                      <button
+                        type="button"
+                        className="ch-rename-btn"
+                        onClick={e => { e.stopPropagation(); beginRename(x.id, x.title, "side"); }}
+                        title="Ganti judul topik"
+                        aria-label={`Ganti judul topik ${x.title}`}
+                      >
+                        <Px name="edit" size="0.88em" />
+                      </button>
+                      <button
+                        type="button"
+                        className="ch-rename-btn ch-archive-btn"
+                        onClick={e => { e.stopPropagation(); void archiveTopic(x); }}
+                        title="Arsipkan topik"
+                        aria-label={`Arsipkan topik ${x.title}`}
+                      >
+                        <Px name="close" size="0.8em" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
           ))}
         </div>
+        {archivedUndo && (
+          <div className="ch-undo" role="status">
+            <span>Topik diarsipkan</span>
+            <button type="button" className="linkish" onClick={() => void undoArchive()}>Undo</button>
+            <button type="button" className="ch-edit-act" onClick={() => setArchivedUndo(null)} aria-label="Tutup">
+              <Px name="close" size="0.75em" />
+            </button>
+          </div>
+        )}
       </aside>
 
       <section className="ch-main">

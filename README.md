@@ -50,6 +50,7 @@ Local files under `data/` (excluded from Git; back them up securely when moving 
 | `taiga.json` | Taiga credentials (`0600` permissions), project/story metadata, and logged activity keys. Keep private. |
 | `files-sync.json` | OneDrive folder links and copied-file sync metadata (actual files stay in OneDrive). |
 | `chat-titles.json` | Custom user-renamed chat topic titles per session. |
+| `chat-archived.json` | Locally archived chat session IDs (synced best-effort with Multica). |
 | `judul.json` | Optional personal friendly issue titles; see `data/judul.example.json`. |
 | `cache/` | Local snapshot and digest caches (`snapshots.json`, `digests.json`) for faster loads. |
 | `shot-profile/`, `.locks/` | Headless browser screenshot profile and cross-process atomic locks. |
@@ -153,13 +154,13 @@ Clone `main`, install Node.js 22 LTS and Git, run `npm ci`, copy `.env.example` 
 | Surface | What it provides |
 |---|---|
 | **Office (`/`)** | 23-seat animated Stardew-style pixel office with sunbeams, rain mode, Washroom privacy blur, Breakout Lounge actions, Knowledge & Print Hub, live **Office Feed**, **Quick Approval Bar**, **Needs Attention** drawer, Codex credit meter, Studio Sound Mixer, and **Controls**. |
-| **Task Board (`/papan`)** | Per-project Kanban (`Backlog → Ready → In progress → Needs review → Done`) with optimistic drag-and-drop moves, assignee filters, and project creation. |
-| **Team Members (`/tim`)** | People and AI agents, workload meters, email invites, agent creation/profile editing, AI engine switching, and 24-preset avatar picker. |
+| **Task Board (`/papan`)** | Per-project Kanban (`Backlog → Ready → In progress → Needs review → Done`) with optimistic drag-and-drop moves, **Assigned to Me** filter, live member online indicators, assignee filters, and project creation. |
+| **Team Members (`/tim`)** | People and AI agents, workload meters, email invites, agent creation/profile editing, AI engine + **Model & Thinking Level** switching, and 24-preset avatar picker. |
 | **Knowledge & Files (`/files`)** | Per-agent OneDrive `Knowledge` & `Outputs` folders, linked external OneDrive folders, drag-and-drop uploads, and 15-minute automatic attachment syncing. |
-| **Task Pop-up** | Two-column review workspace: conversation + inline HTML/PDF/Office/image/CSV/Markdown previews + interactive **WhatsApp** and **Taiga** action cards on the left; parsed `## Summary`, interactive `## Questions` answer cards, `@mentions`, and approve/revise/stop/restart controls on the right. |
-| **Workflow & Integrations Hub** | Inspect and manage active **Task Chains**, **Workspace Metrics**, **Playbooks**, **Team Standups**, **Goal Orchestration** (`chain` / `parallel` / `staged`), and **Integration Health** (including webhook test pings). |
+| **Task Pop-up** | Two-column review workspace: conversation with **threaded comment replies** + inline HTML/PDF/Office/image/CSV/Markdown previews + interactive **WhatsApp** and **Taiga** action cards on the left; direct **Reassign** selector, parsed `## Summary`, interactive `## Questions` answer cards, `@mentions`, and approve/revise/stop/restart controls on the right. |
+| **Workflow & Integrations Hub** | Inspect and manage active **Task Chains**, **Autopilots / Routines** (pause, resume, trigger now), **Workspace Metrics**, **Playbooks**, **Team Standups**, **Goal Orchestration** (`chain` / `parallel` / `staged`), and **Integration Health** (including webhook test pings). |
 | **Command Palette (`⌘K` / `Ctrl+K`)** | Quick jump across tasks, agent chats, desks, workspaces, and office actions. |
-| **Continuous Agent Chat & Reply Pop-ups** | Persistent per-agent chat with inline topic renaming, attachments, one-click "Turn into task" / manager delegation, and global top-right reply pop-ups with inline quick reply. |
+| **Continuous Agent Chat & Reply Pop-ups** | Persistent per-agent chat with inline topic renaming, **topic archiving (with Undo)**, attachments, one-click "Turn into task" / manager delegation, and global top-right reply pop-ups with inline quick reply. |
 | **Messages, Reminders & WhatsApp Contacts** | Human-to-human DMs, scheduled Telegram reminders, WhatsApp contact/group book, and optional `whatsapp-web.js` assistant bot. |
 | **Attachment Viewer (`/lampiran/[id]`)** | Authenticated full-page browser previewer featuring an interactive **HTML Viewer** (`Preview`/`Static`/`Source` + viewport switcher), **PDF Viewer** (zoom, fit, page jump, inline Blob rendering), images, audio/video, CSV, Markdown, and zero-dependency `.pptx`/`.docx`/`.xlsx` rendering. |
 | **Klipi (`⌥⇧K`)** | Floating quick-capture mascot for screenshots, background meeting/voice recording, notes, and files. |

@@ -21,7 +21,7 @@ export type TaskView = {
 export type DeskState = "working" | "failed" | "review" | "ready" | "home" | "off" | "closed" | "break";
 export type Desk = {
   agentId: string; name: string; emoji: string | null; avatar: string | null; face: string | null; description: string;
-  runtime: string; runtimeId: string | null; squad: string; state: DeskState; bubble: string; reviewCount: number; lateCount: number; riskCount: number; tasks: TaskView[];
+  runtime: string; runtimeId: string | null; model?: string | null; thinkingLevel?: string | null; squad: string; state: DeskState; bubble: string; reviewCount: number; lateCount: number; riskCount: number; tasks: TaskView[];
 };
 export type Room = { id: string; name: string; icon: string | null; progress: string | null; desks: Desk[] };
 export type RunView = { id: string; issueId: string | null; ws: string; agent: string; status: string; when: string; error: string | null; issueTitle: string | null; url: string | null; kind?: "task" | "chat"; runCount?: number };
@@ -241,6 +241,8 @@ export function buildOffice(s: Snapshot): Office {
       squad: squads[a.id] ?? suggestedSquad(a.name, a.description || ""),
       runtime: rt ? `${rt.provider === "claude" ? "Claude" : rt.provider === "codex" ? "GPT (Codex)" : rt.provider}${s.runtimes.filter(x => x.provider === rt.provider).length > 1 ? " · " + (s.members.find(m => m.user_id === rt.owner_id || m.id === rt.owner_id)?.name.split(/\s+/)[0] ?? "") : ""}${a.model ? " · " + a.model : ""}${s.moved?.[a.id]?.to === a.runtime_id ? " · temporary 🔁" : ""}` : "No engine",
       runtimeId: a.runtime_id || null,
+      model: a.model || null,
+      thinkingLevel: a.thinking_level ?? null,
       state, bubble,
     };
   };

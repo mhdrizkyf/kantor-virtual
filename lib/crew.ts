@@ -11,17 +11,20 @@ export { COLS, type Col } from "./board-cols";
 
 export type Card = {
   id: string; title: string; key: string; col: Col; projectId: string | null; project: string | null; projectIcon: string | null;
-  who: { kind: "agent" | "member"; id: string; name: string; emoji: string | null; face?: string | null } | null;
+  who: { kind: "agent" | "member"; id: string; name: string; emoji: string | null; face?: string | null; online?: boolean } | null;
   due: string | null; dueText: string | null; dueFlag: "late" | "risk" | null; priority: string; updated: string;
 };
 export type ProjectTab = { id: string; name: string; icon: string | null; open: number; done: number; total: number; due: string | null };
-export type Board = { workspaceId: string; workspace: string; projects: ProjectTab[]; loose: number; cards: Card[]; people: Mentionable[] };
+export type Board = {
+  workspaceId: string; workspace: string; projects: ProjectTab[]; loose: number; cards: Card[]; people: Mentionable[];
+  meId?: string | null; onlineMemberIds?: string[];
+};
 
 export type Load = { queued: number; doing: number; review: number; late: number; open: number; level: "santai" | "pas" | "sibuk" | "kewalahan" };
 export type Mate = {
   kind: "human" | "agent"; id: string; name: string; emoji: string | null; avatar: string | null; face: string | null; sub: string; role: string | null;
   status: string; state: Desk["state"] | "here" | "away"; projects: { id: string; name: string; icon: string | null; open: number }[];
-  load: Load; tasks: Card[]; runtimeOnline: boolean; runtimeId: string | null; isMe?: boolean;
+  load: Load; tasks: Card[]; runtimeOnline: boolean; runtimeId: string | null; model?: string | null; thinkingLevel?: string | null; isMe?: boolean;
 };
 export type Team = {
   workspaceId: string; workspace: string; humans: Mate[]; agents: Mate[];
@@ -44,9 +47,21 @@ export function levelOf(open: number): Load["level"] {
   return open === 0 ? "santai" : open <= 3 ? "pas" : open <= 6 ? "sibuk" : "kewalahan";
 }
 
-function cards(s: Snapshot, faces: Record<string, string>): Card[] {
+function onlineMembersOf(s: Snapshot): Set<string> {
+  const seen = s.seen ?? {};
+  const out = new Set<string>();
+  const now = Date.now();
+  for (const m of s.members) {
+    const iso = seen[m.name];
+    if (iso && (now - Date.parse(iso)) / 60000 < 5) out.add(m.user_id);
+  }
+  return out;
+}
+
+function cards(s: Snapshot, faces: Record<string, string>, onlineMembers: Set<string>): Card[] {
   const t = today();
   const pById = new Map(s.projects.map(p => [p.id, p]));
+  const rtOnline = new Map(s.runtimes.map(r => [r.id, r.status === "online"]));
   const out: Card[] = [];
   for (const i of s.issues) {
     const col = colOf(i); if (!col) continue;
@@ -64,8 +79,8 @@ function cards(s: Snapshot, faces: Record<string, string>): Card[] {
     const p = i.project_id ? pById.get(i.project_id) : undefined;
     out.push({
       id: i.id, title: friendlyTitle(i), key: i.identifier, col, projectId: p?.id ?? null, project: p?.title ?? null, projectIcon: p?.icon ?? null,
-      who: agent ? { kind: "agent", id: agent.id, name: agent.name, emoji: emojiOf(agent.avatar_url), face: faces[agent.id] ?? defaultFace(agent.id) }
-        : member ? { kind: "member", id: member.user_id, name: member.name, emoji: null, face: faces[memberCharacterKey(member.user_id)] ?? defaultFace(memberCharacterKey(member.user_id)) } : null,
+      who: agent ? { kind: "agent", id: agent.id, name: agent.name, emoji: emojiOf(agent.avatar_url), face: faces[agent.id] ?? defaultFace(agent.id), online: !!rtOnline.get(agent.runtime_id) }
+        : member ? { kind: "member", id: member.user_id, name: member.name, emoji: null, face: faces[memberCharacterKey(member.user_id)] ?? defaultFace(memberCharacterKey(member.user_id)), online: onlineMembers.has(member.user_id) } : null,
       due: i.due_date, dueText, dueFlag, priority: i.priority, updated: i.updated_at,
     });
   }
@@ -79,15 +94,17 @@ const people = (s: Snapshot, faces: Record<string, string>): Mentionable[] => [
   ...s.agents.map(a => ({ kind: "agent" as const, id: a.id, name: a.name, emoji: emojiOf(a.avatar_url), face: faces[a.id] ?? defaultFace(a.id) })),
 ];
 
-export function buildBoard(s: Snapshot): Board {
+export function buildBoard(s: Snapshot, meId: string | null = null): Board {
   const faces = assignUniqueFaces(
     [...s.agents.map(a => a.id), ...s.members.map(m => memberCharacterKey(m.user_id))],
     readCharacters(s.workspace.id)
   );
-  const all = cards(s, faces);
+  const onlineMembers = onlineMembersOf(s);
+  const all = cards(s, faces, onlineMembers);
   const live = s.issues.filter(i => colOf(i));
   return {
     workspaceId: s.workspace.id, workspace: s.workspace.name, cards: all, people: people(s, faces),
+    meId, onlineMemberIds: [...onlineMembers],
     loose: all.filter(c => !c.projectId && c.col !== "done").length,
     projects: s.projects.map(p => {
       const mine = live.filter(i => i.project_id === p.id);
@@ -118,7 +135,8 @@ export function buildTeam(s: Snapshot, invites: { invitee_email: string; role: s
     [...s.agents.map(a => a.id), ...s.members.map(m => memberCharacterKey(m.user_id))],
     readCharacters(s.workspace.id)
   );
-  const all = cards(s, faces);
+  const onlineMembers = onlineMembersOf(s);
+  const all = cards(s, faces, onlineMembers);
   const office = buildOffice(s);
   const desks = new Map<string, Desk>();
   for (const d of [...office.rooms.flatMap(r => r.desks), ...office.idleDesks]) if (!desks.has(d.agentId)) desks.set(d.agentId, d);
@@ -143,7 +161,7 @@ export function buildTeam(s: Snapshot, invites: { invitee_email: string; role: s
     const tasks = all.filter(c => c.who?.kind === "agent" && c.who.id === a.id);
     const d = desks.get(a.id);
     return { kind: "agent", id: a.id, name: a.name, emoji: emojiOf(a.avatar_url), avatar: imgOf(a.avatar_url), face: d?.face ?? null, sub: a.description || "", role: null,
-      status: d?.bubble ?? "", state: d?.state ?? "home", projects: projectsOf(tasks), load: loadOf(tasks), tasks, runtimeOnline: !!rtOnline.get(a.runtime_id), runtimeId: a.runtime_id };
+      status: d?.bubble ?? "", state: d?.state ?? "home", projects: projectsOf(tasks), load: loadOf(tasks), tasks, runtimeOnline: !!rtOnline.get(a.runtime_id), runtimeId: a.runtime_id, model: a.model || null, thinkingLevel: a.thinking_level ?? null };
   }).sort((a, b) => b.load.open - a.load.open || a.name.localeCompare(b.name));
 
   return {

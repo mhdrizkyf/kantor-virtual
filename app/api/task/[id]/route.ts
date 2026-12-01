@@ -29,6 +29,7 @@ type Body = {
   action: "move" | "assign" | "approve" | "approve-handoff" | "revise" | "reply" | "done" | "rename" | "rerun" | "reopen" | "stop" | "stop-extra" | "restart";
   text?: string;
   link?: string;
+  parentId?: string | null;
   handoff?: {
     title?: string;
     detail?: string;
@@ -169,10 +170,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       case "revise":
         if (!text && !files.length) return NextResponse.json({ error: "The change request is empty." }, { status: 400 });
         if (closed) {
-          await addComment(wsObj.id, id, `✏️ Changes requested:\n\n${text}`, quiet, files);
+          await addComment(wsObj.id, id, `✏️ Changes requested:\n\n${text}`, quiet, files, body.parentId ?? null);
           await parkIssue(wsObj.id, id, "todo");
         } else {
-          await addComment(wsObj.id, id, `✏️ Changes requested:\n\n${text}`, mutedMentions, files);
+          await addComment(wsObj.id, id, `✏️ Changes requested:\n\n${text}`, mutedMentions, files, body.parentId ?? null);
           await updateIssue(wsObj.id, id, { status: "todo" });
         }
         await emitWorkflowHook("task.revised", {
@@ -195,8 +196,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         break;
       case "reply":
         if (!text && !files.length) return NextResponse.json({ error: "The message is empty." }, { status: 400 });
-        if (closed) { await addComment(wsObj.id, id, text, quiet, files); await parkIssue(wsObj.id, id, issue.status === "in_progress" ? "in_progress" : "todo"); }
-        else await addComment(wsObj.id, id, text, mutedMentions, files);
+        if (closed) { await addComment(wsObj.id, id, text, quiet, files, body.parentId ?? null); await parkIssue(wsObj.id, id, issue.status === "in_progress" ? "in_progress" : "todo"); }
+        else await addComment(wsObj.id, id, text, mutedMentions, files, body.parentId ?? null);
         break;
       case "done":
         await addComment(wsObj.id, id, `✅ Done by ${who}.${body.link ? `\n\nLink: ${body.link}` : ""}${text ? `\n\n${text}` : ""}`, quiet, files);

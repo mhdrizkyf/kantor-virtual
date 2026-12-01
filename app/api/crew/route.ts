@@ -67,7 +67,7 @@ const withBlocks = (own: string, tail: string) => {
   if (!t.includes(WA_MARKER)) t += "\n" + AGENT_WHATSAPP;
   return own.trimEnd() + "\n\n" + t.trimStart();
 };
-type Full = { name: string; description: string | null; instructions: string | null; avatar_url: string | null };
+type Full = { name: string; description: string | null; instructions: string | null; avatar_url: string | null; model?: string | null; thinking_level?: string | null };
 
 /** An agent's editable profile: GET /api/crew?ws=…&agentId=… */
 export async function GET(req: Request) {
@@ -76,15 +76,34 @@ export async function GET(req: Request) {
     const ws = await workspace(u.get("ws"));
     const a = await call_<Full>("GET", `/api/agents/${u.get("agentId")}`, ws.id);
     const emoji = a.avatar_url?.startsWith("emoji:") ? a.avatar_url.slice(6) : null;
-    return NextResponse.json({ name: a.name, bio: a.description ?? "", instructions: splitInstructions(a.instructions ?? "").own, emoji, hasPhoto: !!a.avatar_url && !emoji });
+    return NextResponse.json({
+      name: a.name,
+      bio: a.description ?? "",
+      instructions: splitInstructions(a.instructions ?? "").own,
+      emoji,
+      hasPhoto: !!a.avatar_url && !emoji,
+      model: a.model ?? "",
+      thinkingLevel: a.thinking_level ?? "",
+    });
   } catch (e) {
     return NextResponse.json({ error: String(e instanceof Error ? e.message : e) }, { status: 500 });
   }
 }
 
-/** Switch an agent to another AI engine, update an agent/human avatar, or edit an agent profile. */
+const VALID_THINKING = new Set(["", "low", "medium", "high", "xhigh", "max"]);
+
+/** Switch an agent to another AI engine, model, thinking level, avatar, or edit an agent profile. */
 export async function PATCH(req: Request) {
-  const b = (await req.json()) as { ws?: string; agentId?: string; memberId?: string; face?: string; runtimeId?: string; profile?: { name?: string; bio?: string; instructions?: string; emoji?: string | null; face?: string } };
+  const b = (await req.json()) as {
+    ws?: string;
+    agentId?: string;
+    memberId?: string;
+    face?: string;
+    runtimeId?: string;
+    model?: string | null;
+    thinkingLevel?: string | null;
+    profile?: { name?: string; bio?: string; instructions?: string; emoji?: string | null; face?: string };
+  };
   try {
     const ws = await workspace(b.ws ?? null);
     const dir = await loadDirectory(ws.id);
@@ -119,6 +138,26 @@ export async function PATCH(req: Request) {
       catch { faceWarning = " Character could not be saved locally; try again."; }
       emitOfficeChange(ws.id, "crew.profile");
       return NextResponse.json({ ok: true, message: `${name}'s profile is saved.${faceWarning}` });
+    }
+    if (b.model !== undefined || b.thinkingLevel !== undefined) {
+      const patch: Record<string, unknown> = {};
+      if (b.model !== undefined) {
+        patch.model = (b.model ?? "").trim();
+      }
+      if (b.thinkingLevel !== undefined) {
+        const tl = (b.thinkingLevel ?? "").trim().toLowerCase();
+        if (!VALID_THINKING.has(tl)) {
+          return NextResponse.json({ error: "Invalid thinking level." }, { status: 400 });
+        }
+        patch.thinking_level = tl || null;
+      }
+      await updateAgent(ws.id, b.agentId, patch);
+      emitOfficeChange(ws.id, "crew.model");
+      const parts = [
+        patch.model !== undefined ? `model ${patch.model || "default"}` : null,
+        patch.thinking_level !== undefined ? `thinking ${patch.thinking_level || "default"}` : null,
+      ].filter(Boolean);
+      return NextResponse.json({ ok: true, model: patch.model, thinkingLevel: patch.thinking_level, message: `Updated ${parts.join(" & ")}.` });
     }
     if (!b.runtimeId) return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
     const rt = dir.runtimes.find(r => r.id === b.runtimeId);
