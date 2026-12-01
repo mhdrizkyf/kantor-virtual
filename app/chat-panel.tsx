@@ -11,6 +11,7 @@ import { sharedJson, useVisiblePoll } from "./visible-poll";
 import { localAttachmentHref } from "@/lib/attachment-meta";
 import { pickContinuitySession, readActiveChatId, writeActiveChatId } from "@/lib/chat-continuity";
 import { emitChatActive, emitChatSent } from "@/lib/chat-reply-alerts";
+import { MAX_CHAT_TITLE_LEN, normalizeChatTitle, shouldShowManagerHelp } from "@/lib/chat-panel-helpers";
 import { MANAGER, isManager } from "@/lib/manager";
 import { Px, PxSpan, rehypePx, type PxName } from "./pixel-icon";
 import CharacterFace from "./character-face";
@@ -76,10 +77,15 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
   const [onlyThis, setOnlyThis] = useState(true);
   const [histOpen, setHistOpen] = useState(false);
   const [pickAgent, setPickAgent] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingWhere, setEditingWhere] = useState<"side" | "head" | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const hydratedRef = useRef(false);
   const [showHelp, setShowHelp] = useState(false);
   const isMika = isManager(agent.name);
+  const isHydrating = !startFresh && sessions === null;
   // Unsent text is kept per chat (and per agent for a new chat), so closing the pop-up loses nothing.
   const draftKey = sid ? `chat:${sid}` : `chat:new:${agent.id}`;
   const draft = useMemo(() => ({ text }), [text]);
@@ -115,10 +121,63 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
     }).catch(e => { if (alive) setErr(String(e.message ?? e)); });
     return () => { alive = false; };
   }, [ws, start.id, initialSessionId, startFresh]);
+  const cancelRename = useCallback(() => {
+    setEditingId(null);
+    setEditingWhere(null);
+    setEditTitle("");
+  }, []);
+
+  const beginRename = useCallback((id: string, currentTitle: string, where: "side" | "head") => {
+    setErr(null);
+    setPickAgent(false);
+    setEditingId(id);
+    setEditingWhere(where);
+    setEditTitle(currentTitle);
+  }, []);
+
+  const commitRename = useCallback(async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!editingId || savingTitle) return;
+    const targetId = editingId;
+    const clean = normalizeChatTitle(editTitle);
+    const prev = sessions?.find(x => x.id === targetId)?.title ?? "";
+    if (!clean || clean === prev) {
+      cancelRename();
+      return;
+    }
+    setSavingTitle(true);
+    setErr(null);
+    setSessions(cur => cur?.map(x => x.id === targetId ? { ...x, title: clean } : x) ?? cur);
+    cancelRename();
+    try {
+      const r = await fetch(`/api/chat/${encodeURIComponent(targetId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ws, title: clean }),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "Gagal mengganti judul topik.");
+      if (typeof j.title === "string" && j.title.trim()) {
+        setSessions(cur => cur?.map(x => x.id === targetId ? { ...x, title: j.title } : x) ?? cur);
+      }
+    } catch (e2) {
+      setSessions(cur => cur?.map(x => x.id === targetId ? { ...x, title: prev } : x) ?? cur);
+      setErr(e2 instanceof Error ? e2.message : String(e2));
+    } finally {
+      setSavingTitle(false);
+    }
+  }, [editingId, savingTitle, editTitle, sessions, cancelRename, ws]);
+
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (editingId) { cancelRename(); return; }
+      if (showHelp) { setShowHelp(false); return; }
+      if (pickAgent) { setPickAgent(false); return; }
+      onClose();
+    };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
-  }, [onClose]);
+  }, [onClose, editingId, cancelRename, showHelp, pickAgent]);
   useEffect(() => {
     emitChatActive({ open: true, sessionId: sid, agentId: agent.id });
     return () => { emitChatActive({ open: false, sessionId: null, agentId: null }); };
@@ -136,11 +195,13 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
   const byId = (id: string) => agents.find(a => a.id === id) ?? null;
   function openChat(sx: Session) {
     const a = byId(sx.agentId); if (a) setAgent(a);
+    cancelRename();
     setErr(null); setWorking(false); setShowHelp(false); setSid(sx.id); setHistOpen(false); setPickAgent(false);
     writeActiveChatId(ws, sx.agentId, sx.id);
     setSessions(cur => cur?.map(x => x.id === sx.id ? { ...x, unread: 0 } : x) ?? cur);
   }
   function switchAgent(a: AgentInfo) {
+    cancelRename();
     setAgent(a); setErr(null); setWorking(false); setShowHelp(false); setPickAgent(false); setHistOpen(false);
     const picked = pickContinuitySession(sessions ?? [], a.id, { savedId: readActiveChatId(ws, a.id) });
     if (picked) {
@@ -153,12 +214,13 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
     }
   }
   function newChat(a: AgentInfo = agent) {
+    cancelRename();
     setAgent(a); setSid(null); setMsgs([]); setWorking(false); setErr(null); setShowHelp(false); setPickAgent(false); setHistOpen(false);
   }
 
   async function send(content = text) {
     if (!content.trim() && !files.length) return;
-    setErr(null); setSending(content);
+    setErr(null); setShowHelp(false); setSending(content);
     try {
       let id = sid;
       if (!id) {
@@ -195,6 +257,15 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
     return { shown: list, groups: out };
   }, [sessions, onlyThis, agent.id]);
   const fresh = !sid;
+  const activeSession = useMemo(() => (sid ? sessions?.find(x => x.id === sid) ?? null : null), [sid, sessions]);
+  const showManagerHelp = shouldShowManagerHelp({
+    isMika,
+    isHydrating,
+    isSending: sending !== null,
+    isWorking: working,
+    messageCount: msgs?.length ?? 0,
+    showHelp,
+  });
 
   return (
     <div className={`chatmodal ${histOpen ? "hist-open" : ""}`} role="dialog" aria-modal="true" aria-label={`Chat with ${agent.name}`}>
@@ -210,13 +281,54 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
           {groups.map(([g, list]) => (
             <div key={g}>
               <div className="ch-group">{g}</div>
-              {list.map(x => (
-                <button key={x.id} className="ch-item" aria-current={x.id === sid ? "true" : undefined} onClick={() => openChat(x)} title={x.title}>
-                  <AgentIc a={byId(x.agentId)} />
-                  <span className="ch-t"><b>{x.title}</b><small>{byId(x.agentId)?.name ?? "Agent"}</small></span>
-                  {x.unread > 0 && <span className="sl-badge">{x.unread}</span>}
-                </button>
-              ))}
+              {list.map(x => {
+                const isEditingHere = editingId === x.id && editingWhere === "side";
+                const isActive = x.id === sid;
+                return isEditingHere ? (
+                  <form key={x.id} className="ch-edit-form" onSubmit={commitRename}>
+                    <input
+                      type="text"
+                      className="ch-edit-input"
+                      value={editTitle}
+                      maxLength={MAX_CHAT_TITLE_LEN}
+                      autoFocus
+                      onFocus={e => e.currentTarget.select()}
+                      onChange={e => setEditTitle(e.target.value)}
+                      aria-label="Ganti judul topik"
+                    />
+                    <button type="submit" className="ch-edit-act ok" title="Simpan judul (Enter)" aria-label="Simpan judul">
+                      <Px name="check" size="0.9em" />
+                    </button>
+                    <button type="button" className="ch-edit-act" onClick={cancelRename} title="Batal (Esc)" aria-label="Batal">
+                      <Px name="close" size="0.85em" />
+                    </button>
+                  </form>
+                ) : (
+                  <div key={x.id} className={`ch-item-row${isActive ? " is-active" : ""}`}>
+                    <button
+                      type="button"
+                      className="ch-item"
+                      aria-current={isActive ? "true" : undefined}
+                      onClick={() => openChat(x)}
+                      onDoubleClick={e => { e.preventDefault(); beginRename(x.id, x.title, "side"); }}
+                      title={`${x.title} (double-click untuk ganti judul)`}
+                    >
+                      <AgentIc a={byId(x.agentId)} />
+                      <span className="ch-t"><b>{x.title}</b><small>{byId(x.agentId)?.name ?? "Agent"}</small></span>
+                      {x.unread > 0 && <span className="sl-badge">{x.unread}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className="ch-rename-btn"
+                      onClick={e => { e.stopPropagation(); beginRename(x.id, x.title, "side"); }}
+                      title="Ganti judul topik"
+                      aria-label={`Ganti judul topik ${x.title}`}
+                    >
+                      <Px name="edit" size="0.9em" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -226,14 +338,50 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
         <div className="dhead">
           <button className="btn sm ch-histbtn" onClick={() => setHistOpen(o => !o)} aria-expanded={histOpen}><Px name="clock" /> History</button>
           <div className="ch-who">
-            <button className="ch-agentbtn" onClick={() => setPickAgent(p => !p)} aria-expanded={pickAgent}
-              title="Switch agent (resumes their ongoing chat)">
-              <span className="avatar"><CharacterFace face={agent.face} size={42} shape="circle" /></span>
-              <span className="meta">
-                <h2>{agent.name}<span className="caret"> ▾</span><span className="ch-kind-pill">Chat · bukan task</span></h2>
-                <span className="role">{fresh ? "Topik baru · tidak jadi task sampai kamu klik 'Turn into a task'" : (sessions?.find(x => x.id === sid)?.title ?? "Active conversation")}</span>
-              </span>
-            </button>
+            <div className="ch-who-inner">
+              <button className="ch-agentbtn ch-avbtn" onClick={() => setPickAgent(p => !p)} aria-expanded={pickAgent}
+                title="Switch agent (resumes their ongoing chat)">
+                <span className="avatar"><CharacterFace face={agent.face} size={42} shape="circle" /></span>
+              </button>
+              <div className="meta">
+                <button className="ch-agentbtn" onClick={() => setPickAgent(p => !p)} aria-expanded={pickAgent}
+                  title="Switch agent (resumes their ongoing chat)">
+                  <h2>{agent.name}<span className="caret"> ▾</span><span className="ch-kind-pill">Chat · bukan task</span></h2>
+                </button>
+                {!fresh && activeSession && editingId === activeSession.id && editingWhere === "head" ? (
+                  <form className="ch-edit-form is-head" onSubmit={commitRename}>
+                    <input
+                      type="text"
+                      className="ch-edit-input"
+                      value={editTitle}
+                      maxLength={MAX_CHAT_TITLE_LEN}
+                      autoFocus
+                      onFocus={e => e.currentTarget.select()}
+                      onChange={e => setEditTitle(e.target.value)}
+                      aria-label="Ganti judul topik"
+                    />
+                    <button type="submit" className="ch-edit-act ok" title="Simpan judul (Enter)" aria-label="Simpan judul">
+                      <Px name="check" size="0.85em" />
+                    </button>
+                    <button type="button" className="ch-edit-act" onClick={cancelRename} title="Batal (Esc)" aria-label="Batal">
+                      <Px name="close" size="0.8em" />
+                    </button>
+                  </form>
+                ) : !fresh && activeSession ? (
+                  <button
+                    type="button"
+                    className="ch-topic-btn"
+                    onClick={() => beginRename(activeSession.id, activeSession.title, "head")}
+                    title="Klik untuk ganti judul topik"
+                  >
+                    <span className="role">{activeSession.title}</span>
+                    <span className="ch-topic-ic" aria-hidden="true"><Px name="edit" size="0.85em" /></span>
+                  </button>
+                ) : (
+                  <span className="role">{fresh ? "Topik baru · tidak jadi task sampai kamu klik 'Turn into a task'" : "Active conversation"}</span>
+                )}
+              </div>
+            </div>
             {pickAgent && (
               <div className="ch-agents" role="listbox" aria-label="Pick an agent">
                 {agents.map(a => (
@@ -245,13 +393,13 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
             )}
           </div>
           {!fresh && <button className="btn sm" onClick={() => newChat()} title="Start a separate conversation for a new topic"><Px name="plus" size="0.85em" /> New topic</button>}
-          {isMika && <button className="btn sm" onClick={() => setShowHelp(h => !h)} aria-expanded={showHelp}><Px name="idea" /> What can {MANAGER} do?</button>}
+          {isMika && <button className="btn sm" onClick={() => setShowHelp(h => !h)} aria-expanded={showManagerHelp}><Px name="idea" /> What can {MANAGER} do?</button>}
           <button className="x" onClick={onClose} aria-label="Close"><Px name="close" size="1em" /></button>
         </div>
 
         <div className="dbody" ref={body}>
           {err && <div className="note bad">{err}</div>}
-          {msgs === null ? <div className="loading"><span className="spinner" /> Opening chat…</div> : (
+          {msgs === null || isHydrating ? <div className="loading"><span className="spinner" /> Opening chat…</div> : (
             <div className="thread">
               {msgs.length === 0 && !sending && !isMika && (
                 <div className="ch-hello"><CharacterFace face={agent.face} size={56} shape="rounded" /><b>Chat with {agent.name}</b><span>Share an idea, ask for an opinion, or ask for an example.</span></div>
@@ -265,9 +413,16 @@ export default function ChatPanel({ ws, agent: start, laptopOn, initialPrompt, i
                 </div>
               ))}
               {sending !== null && <div className="msg me sending"><div className="from"><span>You</span><span><span className="spinner sm" /> sending…</span></div>{sending && <div className="md">{md(sending, ws)}</div>}</div>}
-              {isMika && !sending && (msgs.length === 0 || showHelp) && (
+              {showManagerHelp && (
                 <div className="mikahelp">
-                  <b><Px name="wave" /> Hi! Here is what we can do together:</b>
+                  <div className="mh-head">
+                    <b><Px name="wave" /> Hi! Here is what we can do together:</b>
+                    {msgs.length > 0 && (
+                      <button type="button" className="btn sm ghost mh-close" onClick={() => setShowHelp(false)} aria-label="Tutup menu bantuan">
+                        <Px name="close" size="0.85em" /> Tutup
+                      </button>
+                    )}
+                  </div>
                   <div className="mh-grid">
                     {MIKA_CAN.map(c => (
                       <button key={c.label} className="mh-item" onClick={() => { setText(c.prompt); setShowHelp(false); document.getElementById("chat-msg")?.focus(); }}>

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { chatSessions, createChat, loadDirectory } from "@/lib/multica";
 import { readCharacters } from "@/lib/characters";
 import { assignUniqueFaces, defaultFace } from "@/lib/character-presets";
+import { readChatTitles } from "@/lib/chat-titles";
+import { resolveChatTitle } from "@/lib/chat-panel-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,7 @@ export async function GET(req: Request) {
   const agent = u.searchParams.get("agent");
   const sessionsOnly = u.searchParams.get("sessionsOnly") === "1";
   try {
+    const customTitles = readChatTitles();
     const mapSessions = (all: Awaited<ReturnType<typeof chatSessions>>) =>
       all
         .filter(c => !agent || c.agent_id === agent)
@@ -20,7 +23,7 @@ export async function GET(req: Request) {
         .map(c => ({
           id: c.id,
           agentId: c.agent_id,
-          title: c.title || "Chat",
+          title: resolveChatTitle(c.id, c.title, customTitles),
           updatedAt: c.updated_at,
           unread: c.unread_count ?? 0,
           last: c.last_message?.content?.slice(0, 240) ?? "",

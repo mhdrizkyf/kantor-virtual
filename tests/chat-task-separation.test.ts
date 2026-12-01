@@ -201,6 +201,72 @@ test("Chat vs Task separation and conversation continuity", async t => {
       assert.equal(firstJson.reused, false);
       assert.equal(createdSessionCalls, 2);
     });
+
+    await t.test("PATCH /api/chat/[sid] renames chat topics persistently and GET /api/chat serves the custom title", async () => {
+      const { PATCH: chatPatch } = await import("../app/api/chat/[sid]/route");
+      const { GET: chatGet } = await import("../app/api/chat/route");
+      const { normalizeChatTitle } = await import("../lib/chat-panel-helpers");
+
+      assert.equal(normalizeChatTitle("  Riset   AIW-ChatAja\nQ4  "), "Riset AIW-ChatAja Q4");
+
+      const bad = await chatPatch(
+        new Request("http://localhost/api/chat/s-latest", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ws: "w1", title: "   " }),
+        }),
+        { params: Promise.resolve({ sid: "s-latest" }) }
+      );
+      assert.equal(bad.status, 400);
+
+      const ok = await chatPatch(
+        new Request("http://localhost/api/chat/s-latest", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ws: "w1", title: "Riset Onboarding AIW-ChatAja" }),
+        }),
+        { params: Promise.resolve({ sid: "s-latest" }) }
+      );
+      assert.equal(ok.status, 200);
+      const patched = await ok.json();
+      assert.equal(patched.title, "Riset Onboarding AIW-ChatAja");
+
+      const listRes = await chatGet(new Request("http://localhost/api/chat?ws=w1&sessionsOnly=1"));
+      assert.equal(listRes.status, 200);
+      const listed = await listRes.json();
+      const hit = (listed.sessions as { id: string; title: string }[]).find(s => s.id === "s-latest");
+      assert.equal(hit?.title, "Riset Onboarding AIW-ChatAja");
+    });
+
+    await t.test("shouldShowManagerHelp stays hidden in ongoing chats unless explicitly toggled", async () => {
+      const { shouldShowManagerHelp } = await import("../lib/chat-panel-helpers");
+
+      // Truly empty brand-new topic with Office Manager -> show starter menu
+      assert.equal(
+        shouldShowManagerHelp({ isMika: true, isHydrating: false, isSending: false, isWorking: false, messageCount: 0, showHelp: false }),
+        true
+      );
+      // Ongoing chat with existing messages -> NEVER auto-show
+      assert.equal(
+        shouldShowManagerHelp({ isMika: true, isHydrating: false, isSending: false, isWorking: false, messageCount: 3, showHelp: false }),
+        false
+      );
+      // Ongoing chat while agent is typing/working -> stays hidden even if showHelp was true
+      assert.equal(
+        shouldShowManagerHelp({ isMika: true, isHydrating: false, isSending: false, isWorking: true, messageCount: 3, showHelp: true }),
+        false
+      );
+      // Ongoing chat when user explicitly clicks "What can Office Manager do?" -> show dismissible card
+      assert.equal(
+        shouldShowManagerHelp({ isMika: true, isHydrating: false, isSending: false, isWorking: false, messageCount: 3, showHelp: true }),
+        true
+      );
+      // Hydrating initial session -> never flash starter menu
+      assert.equal(
+        shouldShowManagerHelp({ isMika: true, isHydrating: true, isSending: false, isWorking: false, messageCount: 0, showHelp: false }),
+        false
+      );
+    });
   } finally {
     globalThis.fetch = originalFetch;
     process.chdir(before);

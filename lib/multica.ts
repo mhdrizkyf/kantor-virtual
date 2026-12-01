@@ -600,6 +600,10 @@ export async function markChatRead(wsPick: string | null | undefined, sessionId:
   const ws = await workspace(wsPick);
   return call("POST", `/api/chat/sessions/${sessionId}/read`, ws.id, {}).catch(() => null);
 }
+export async function renameChat(wsPick: string | null | undefined, sessionId: string, title: string) {
+  const ws = await workspace(wsPick);
+  return call("PATCH", `/api/chat/sessions/${sessionId}`, ws.id, { title }).catch(() => null);
+}
 
 // ---- File: isi teks (untuk pratinjau) dan file asli ----
 const MAX_PREVIEW_TEXT_BYTES = 16 * 1024 * 1024; // 16 MB safe cap for HTML/text previews

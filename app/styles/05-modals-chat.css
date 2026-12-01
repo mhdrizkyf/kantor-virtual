@@ -1559,6 +1559,103 @@ main.attachment-error {
   box-shadow: var(--shadow-xs);
 }
 
+.ch-item-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ch-item-row .ch-item {
+  padding-right: 32px;
+}
+
+.ch-rename-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ch-item-row:hover .ch-rename-btn,
+.ch-item-row:focus-within .ch-rename-btn,
+.ch-item-row.is-active .ch-rename-btn {
+  opacity: 1;
+}
+
+.ch-rename-btn:hover {
+  background: var(--sunk);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.ch-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.ch-edit-form.is-head {
+  padding: 2px 4px;
+  margin-top: 2px;
+  max-width: 340px;
+}
+
+.ch-edit-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 4px;
+  outline: none;
+}
+
+.ch-edit-act {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ch-edit-act:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.ch-edit-act.ok {
+  color: var(--ok);
+}
+
+.ch-edit-act.ok:hover {
+  background: var(--ok-soft);
+}
+
 .ch-ic {
   flex: none;
   width: 28px;
@@ -1620,6 +1717,64 @@ main.attachment-error {
   position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.ch-who-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ch-who-inner > .meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.ch-avbtn {
+  flex: none;
+}
+
+.ch-topic-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 1px 4px 1px 0;
+  margin-top: 1px;
+  border-radius: 6px;
+  color: var(--subtle);
+  cursor: pointer;
+  text-align: left;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.ch-topic-btn .role {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ch-topic-ic {
+  flex: none;
+  opacity: 0.55;
+  display: inline-flex;
+  align-items: center;
+  transition: opacity 120ms ease;
+}
+
+.ch-topic-btn:hover {
+  color: var(--ink);
+  background: var(--sunk);
+  padding-left: 4px;
+}
+
+.ch-topic-btn:hover .ch-topic-ic {
+  opacity: 1;
 }
 
 .ch-agentbtn {
@@ -1718,9 +1873,21 @@ main.attachment-error {
   gap: 10px;
 }
 
+.mh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mh-head > b,
 .mikahelp > b {
   font-family: var(--f-display);
   font-size: 15.5px;
+}
+
+.mh-close {
+  flex: none;
 }
 
 .mh-grid {

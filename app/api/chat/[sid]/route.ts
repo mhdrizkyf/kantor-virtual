@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { chatMessages, chatPending, sendChat, markChatRead, workspace } from "@/lib/multica";
+import { chatMessages, chatPending, sendChat, markChatRead, renameChat, workspace } from "@/lib/multica";
 import { emitOfficeChange } from "@/lib/office-events";
+import { saveChatTitle } from "@/lib/chat-titles";
+import { normalizeChatTitle } from "@/lib/chat-panel-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -44,4 +46,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ sid: string }>
     emitOfficeChange(resolvedWs?.id ?? b.ws ?? null, "chat.sent");
     return NextResponse.json(await view(b.ws ?? null, sid));
   } catch (e) { return NextResponse.json({ error: String(e instanceof Error ? e.message : e) }, { status: 500 }); }
+}
+
+export async function PATCH(req: Request, ctx: { params: Promise<{ sid: string }> }) {
+  const { sid } = await ctx.params;
+  try {
+    const b = (await req.json()) as { ws?: string; title?: string };
+    const clean = normalizeChatTitle(b.title ?? "");
+    if (!clean) return NextResponse.json({ error: "Judul topik tidak boleh kosong." }, { status: 400 });
+    const saved = await saveChatTitle(sid, clean);
+    // Best-effort sync to Multica upstream; local title always persists cleanly.
+    await renameChat(b.ws ?? null, sid, saved).catch(() => null);
+    return NextResponse.json({ ok: true, id: sid, title: saved });
+  } catch (e) {
+    return NextResponse.json({ error: String(e instanceof Error ? e.message : e) }, { status: 500 });
+  }
 }
